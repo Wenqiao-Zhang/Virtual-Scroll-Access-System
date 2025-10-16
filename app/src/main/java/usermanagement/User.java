@@ -15,14 +15,17 @@ public class User {
     private String passwordHash;
     private Role role;  // GENERAL / ADMIN
     private boolean verified; 
+    private String securityQuestion;   
+    private String securityAnswer;
 
-    public User(String username, String email, String fullName, String phoneNumber,
-                String idKey, String passwordHash) {
+    public User(String username, String email, String fullName, String passwordHash, String securityQuestion, String securityAnswer) {
         this.username = username;
         this.email = email;
         this.fullName = fullName;
         this.phoneNumber = phoneNumber;
         this.idKey = idKey;
+        this.securityQuestion = securityQuestion;
+        this.securityAnswer = securityAnswer;
         this.passwordHash = passwordHash;
         this.role = Role.GENERAL;
         this.verified = false; 
@@ -60,6 +63,8 @@ public class User {
     public boolean isVerified() {
         return verified;
     }
+    public String getSecurityQuestion() { return securityQuestion; }  
+    public String getSecurityAnswer() { return securityAnswer; }  
 
     // ===== Setters =====
     public void setUsername(String username) {
@@ -94,6 +99,8 @@ public class User {
         this.idKey = idKey;
     }
 
+    public void setSecurityQuestion(String securityQuestion) { this.securityQuestion = securityQuestion; }  
+    public void setSecurityAnswer(String securityAnswer) { this.securityAnswer = securityAnswer; }     
 
     public String displayLabel() {
         String name = (fullName != null && !fullName.isEmpty()) ? fullName : username;
@@ -122,7 +129,3 @@ public class User {
         return v;
     }
 }
-
-
-
-
