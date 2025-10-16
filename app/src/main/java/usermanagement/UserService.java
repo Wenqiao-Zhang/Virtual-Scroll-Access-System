@@ -1,0 +1,78 @@
+package usermanagement;
+
+import org.mindrot.jbcrypt.BCrypt;
+import java.util.List;
+import java.util.Objects;
+
+enum RegistrationResult {
+    SUCCESS,
+    USERNAME_ALREADY_EXISTS,
+    EMAIL_ALREADY_EXISTS,
+    ID_KEY_ALREADY_EXISTS,
+    PASSWORD_TOO_SHORT
+}
+
+public class UserService {
+    private final JsonManagement persistenceManager = new JsonManagement();
+
+    
+    public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer) {
+    //public String registerUser(String username, String password, String email,String fullName) {
+        List<User> users = persistenceManager.readUsers();
+
+        if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
+            return "ERROR_PASSWORD_INVALID";
+        }
+        for (User u : users) {
+            if (Objects.equals(u.getUsername(), username)) {
+                return "ERROR_USERNAME_EXISTS";
+            }
+        }
+        String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));  
+        User newUser = new User(username, email, fullName, hashedPassword,securityQuestion,securityAnswer);     
+        users.add(newUser);
+        persistenceManager.writeUsers(users);
+        return "SUCCESS";
+    }
+
+    public String sendEmailVerificationCode(String recipientEmail) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getEmail().equalsIgnoreCase(recipientEmail)) {
+                return "ERROR_EMAIL_EXISTS";
+            }
+        }
+        String code = String.format("%06d", new java.util.Random().nextInt(999999));
+        String host = "smtp.gmail.com";
+        String from = "wenqiao1231@gmail.com";
+        String password = "mgsdcpneowlyvfrj"; 
+        java.util.Properties props = new java.util.Properties();
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.starttls.enable", "true");
+        props.put("mail.smtp.host", host);
+        props.put("mail.smtp.port", "587");
+        jakarta.mail.Session session = jakarta.mail.Session.getInstance(props, new jakarta.mail.Authenticator() {
+            @Override
+            protected jakarta.mail.PasswordAuthentication getPasswordAuthentication() {
+                return new jakarta.mail.PasswordAuthentication(from, password);
+            }
+        });
+        try {
+            jakarta.mail.Message message = new jakarta.mail.internet.MimeMessage(session);
+            message.setFrom(new jakarta.mail.internet.InternetAddress(from));
+            message.setRecipients(
+                    jakarta.mail.Message.RecipientType.TO,
+                    jakarta.mail.internet.InternetAddress.parse(recipientEmail)
+            );
+            message.setSubject("Your Verification Code");
+            message.setText("Your verification code is: " + code + "\n\nThis code will expire in 5 minutes.");
+            jakarta.mail.Transport.send(message);
+            System.out.println("Verification code sent to " + recipientEmail);
+        } catch (jakarta.mail.MessagingException e) {
+            throw new RuntimeException("Failed to send email: " + e.getMessage());
+        }
+        return code;
+    }
+
+
+}
