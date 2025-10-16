@@ -45,6 +45,23 @@ public class Menu {
             }
         }
     }
+
+    private static void handleLogin() {
+        System.out.println("\n--- User Login ---");
+        System.out.print("Enter username: ");
+        String username = scanner.nextLine();
+        System.out.print("Enter password: ");
+        String password = scanner.nextLine();
+    
+        User loggedInUser = userService.loginUser(username, password);
+    
+        if (loggedInUser != null) {
+            System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
+            showUserMenu(loggedInUser); 
+        } else {
+            System.out.println("Login failed. Please check your credentials.");
+        }
+    }
     
     private static void showUserMenu(User currentUser) {
         boolean userMenuRunning = true;
@@ -138,6 +155,36 @@ public class Menu {
         }
     }
 
+    private static void handleReset() {
+        System.out.println("\n--- Password Reset ---");
+        System.out.print("Enter your username: ");
+        String username = scanner.nextLine().trim();
+
+        String question = userService.getSecurityQuestionByUsername(username);
+        if (question == null) {
+            System.out.println("This username does not exist.");
+            return;
+        }
+
+        System.out.println("Security Question: " + question);
+        System.out.print("Enter your answer: ");
+        String answer = scanner.nextLine().trim();
+
+        if (!userService.verifySecurityAnswerByUsername(username, answer)) {
+            System.out.println("Incorrect answer. Password reset failed.");
+            return;
+        }
+
+        System.out.print("Enter your new password (8 alphanumeric characters): ");
+        String newPassword = scanner.nextLine().trim();
+        String result = userService.resetPasswordByUsername(username, newPassword);
+
+        if ("SUCCESS".equals(result)) {
+            System.out.println("Your password has been successfully reset. You can now log in.");
+        } else {
+            System.out.println("Password reset failed: " + result);
+        }
+    }
 
     private static void exit() {
         System.out.println("Exiting VSAS. Goodbye!");
