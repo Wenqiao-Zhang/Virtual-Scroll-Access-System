@@ -1,10 +1,15 @@
 package usermanagement;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Scanner;
 
 public class Menu {
     private static final UserService userService = new UserService();
     private static final Scanner scanner = new Scanner(System.in);
+    private static final JsonManagement persistenceManager = new JsonManagement();
+
+
     private static boolean running = true;
 
     public static void show() {
@@ -98,6 +103,8 @@ public class Menu {
     private static void handleRegister() {
         System.out.println("\n--- New User Registration ---");
         String email;
+        String username;
+        String password;
         while (true) {
             System.out.print("Enter email: ");
             email = scanner.nextLine().trim();
@@ -105,7 +112,6 @@ public class Menu {
                 System.out.println("Invalid email format. Please try again.");
                 continue;
             }
-    
             String realCode = userService.sendEmailVerificationCode(email);
             if (realCode.equals("ERROR_EMAIL_EXISTS")) {
                 System.out.println("Email already registered. Please use a different email.");
@@ -120,35 +126,47 @@ public class Menu {
                 System.out.println("Incorrect code. Please re-enter your email to get a new verification code.\n");
             }
         }
-        System.out.print("Enter username: ");
-        String username = scanner.nextLine().trim();
-        System.out.print("Enter password (8 alphanumeric characters): ");
-        String password = scanner.nextLine().trim();
+        
+        while (true){
+            System.out.print("Enter username: ");
+            username = scanner.nextLine().trim();
+            List<User> users = persistenceManager.readUsers();
+            boolean b = false;
+            for (User u : users) {
+                if (Objects.equals(u.getUsername(), username)) {
+                    System.out.println("Username already exists.");
+                    b = true;
+                }
+            }
+            if (b){continue;}
+            break;
+        }
+
+        while (true){
+            System.out.print("Enter password (8 alphanumeric characters): ");
+            password = scanner.nextLine().trim();
+            if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
+                System.out.println("Password must be exactly 8 characters long and only contain letters or digits.");
+                continue;
+            }
+            break;
+        }
+
         System.out.print("Enter full name: ");
         String fullName = scanner.nextLine().trim();
+        System.out.print("Enter phone number: ");
+        String phoneNumber = scanner.nextLine().trim();
         System.out.print("Enter security question: ");
         String securityQuestion = scanner.nextLine().trim();
         System.out.print("Enter answer: ");
         String securityAnswer = scanner.nextLine().trim();
           
        
-        String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer);
+        String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer, phoneNumber);
     
         switch (result) {
             case "SUCCESS":
                 System.out.println("Registration successful! You can now log in.");
-                break;
-            case "ERROR_PASSWORD_INVALID":
-                System.out.println("Password must be exactly 8 characters long and only contain letters or digits.");
-                break;
-            case "ERROR_USERNAME_EXISTS":
-                System.out.println("Username already exists.");
-                break;
-            case "ERROR_EMAIL_EXISTS":
-                System.out.println("This email is already registered.");
-                break;
-            case "ERROR_ID_KEY_EXISTS":
-                System.out.println("This ID Key is already registered.");
                 break;
             default:
                 System.out.println("An unknown error occurred during registration.");
