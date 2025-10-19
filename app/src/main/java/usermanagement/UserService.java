@@ -13,15 +13,7 @@ enum RegistrationResult {
 }
 
 public class UserService {
-    private final JsonManagement persistenceManager;
-
-    public UserService() {
-        this(new JsonManagement());
-    }
-
-    public UserService(JsonManagement persistenceManager) {
-        this.persistenceManager = persistenceManager;
-    }
+    private final JsonManagement persistenceManager = new JsonManagement();
 
     
     public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer) {
