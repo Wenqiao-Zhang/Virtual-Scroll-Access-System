@@ -16,7 +16,7 @@ public class UserService {
     private final JsonManagement persistenceManager = new JsonManagement();
 
     
-    public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer) {
+    public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer, String phoneNumber) {
     //public String registerUser(String username, String password, String email,String fullName) {
         List<User> users = persistenceManager.readUsers();
 
@@ -29,7 +29,7 @@ public class UserService {
             }
         }
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));  
-        User newUser = new User(username, email, fullName, hashedPassword,securityQuestion,securityAnswer);     
+        User newUser = new User(username, email, fullName, hashedPassword, phoneNumber, securityQuestion,securityAnswer);     
         users.add(newUser);
         persistenceManager.writeUsers(users);
         return "SUCCESS";
