@@ -7,9 +7,8 @@ public class Admin extends User {
                  String email,
                  String fullName,
                  String phone,
-                 String idKey,
-                 String passwordHash) {
-        super(username, email, fullName, phone, idKey, passwordHash);
+                 String passwordHash, String phoneNumber, String securityQuestion, String securityAnswer) {
+        super(username, email, fullName, passwordHash, phone, securityQuestion, securityAnswer);
         setRole(Role.ADMIN); 
     }
 
