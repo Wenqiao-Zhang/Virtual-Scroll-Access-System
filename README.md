@@ -11,7 +11,8 @@
 
 ## Version Control Overview
 
-This repository is the **blessed** repository managed via the **Integration-Manager (IM)** workflow.Contributors work on forks and submit **Pull Requests (PRs)** back to this repo for review and merge.
+This repository is the **blessed** repository managed via the **Integration-Manager (IM)** workflow. Each member developed features in their personal forks and created branch-based development environments for their feature. Regular merges into the main branch were performed only after peer review by the Integration Manager to maintain a stable build. 
+
 
 ## Project Overview
 
