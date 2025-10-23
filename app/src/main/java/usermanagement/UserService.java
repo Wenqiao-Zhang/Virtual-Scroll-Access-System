@@ -15,8 +15,7 @@ enum RegistrationResult {
 public class UserService {
     private final JsonManagement persistenceManager = new JsonManagement();
 
-    
-    public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer) {
+    public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer, String phoneNumber) {
     //public String registerUser(String username, String password, String email,String fullName) {
         List<User> users = persistenceManager.readUsers();
 
@@ -29,7 +28,7 @@ public class UserService {
             }
         }
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));  
-        User newUser = new User(username, email, fullName, hashedPassword,securityQuestion,securityAnswer);     
+        User newUser = new User(username, email, fullName, hashedPassword, phoneNumber, securityQuestion,securityAnswer);     
         users.add(newUser);
         persistenceManager.writeUsers(users);
         return "SUCCESS";
@@ -74,5 +73,79 @@ public class UserService {
         return code;
     }
 
+    public User loginUser(String username, String password) {
+        List<User> users = persistenceManager.readUsers();
 
+        for (User user : users) {
+            if (Objects.equals(user.getUsername(), username)) {
+                if (BCrypt.checkpw(password, user.getPasswordHash())) {
+                    return user; 
+                }
+                break; 
+            }
+        }
+        return null; 
+    }
+
+    public List<User> getAllUsers() {
+        return persistenceManager.readUsers();
+    }
+
+    public String getSecurityQuestionByUsername(String username) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                return u.getSecurityQuestion();
+            }
+        }
+        return null;
+    }
+
+    public boolean verifySecurityAnswerByUsername(String username, String answer) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                return u.getSecurityAnswer().equalsIgnoreCase(answer.trim());
+            }
+        }
+        return false;
+    }
+
+    public String resetPasswordByUsername(String username, String newPassword) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                if (newPassword == null || !newPassword.matches("[A-Za-z0-9]{8}")) {
+                    return "ERROR_PASSWORD_INVALID";
+                }
+                String hashed = org.mindrot.jbcrypt.BCrypt.hashpw(newPassword, org.mindrot.jbcrypt.BCrypt.gensalt(12));
+                u.setPasswordHash(hashed);
+                persistenceManager.writeUsers(users);
+                return "SUCCESS";
+            }
+        }
+        return "ERROR_USERNAME_NOT_FOUND";
+    }
+
+    public boolean deleteUser(String username) {
+        List<User> users = persistenceManager.readUsers();
+        boolean removed = users.removeIf(u -> u.getUsername().equalsIgnoreCase(username));
+        if (removed) {
+            persistenceManager.writeUsers(users);
+        }
+        return removed;
+    }
+    
+    public boolean setUserRole(String username, User.Role role) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                u.setRole(role);
+                persistenceManager.writeUsers(users);
+                return true;
+            }
+        }
+        return false;
+    }
+    
 }

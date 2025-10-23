@@ -11,19 +11,17 @@ public class User {
     private String email;
     private String fullName;
     private String phoneNumber;
-    private String idKey;
     private String passwordHash;
     private Role role;  // GENERAL / ADMIN
     private boolean verified; 
     private String securityQuestion;   
     private String securityAnswer;
 
-    public User(String username, String email, String fullName, String passwordHash, String securityQuestion, String securityAnswer) {
+    public User(String username, String email, String fullName, String passwordHash, String phoneNumber, String securityQuestion, String securityAnswer) {
         this.username = username;
         this.email = email;
         this.fullName = fullName;
         this.phoneNumber = phoneNumber;
-        this.idKey = idKey;
         this.securityQuestion = securityQuestion;
         this.securityAnswer = securityAnswer;
         this.passwordHash = passwordHash;
@@ -46,10 +44,6 @@ public class User {
 
     public String getPhoneNumber() {
         return phoneNumber;
-    }
-
-    public String getIdKey() {
-        return idKey;
     }
 
     public String getPasswordHash() {
@@ -95,9 +89,6 @@ public class User {
         this.role = (role == null ? Role.GENERAL : role);
     }
 
-    void setIdKey(String idKey) {
-        this.idKey = idKey;
-    }
 
     public void setSecurityQuestion(String securityQuestion) { this.securityQuestion = securityQuestion; }  
     public void setSecurityAnswer(String securityAnswer) { this.securityAnswer = securityAnswer; }     
@@ -107,25 +98,4 @@ public class User {
         return name + " (" + role.name() + ")";
     }
 
-    public static class UserView {
-        public String username;
-        public String fullName;
-        public String role;
-        public boolean verified;
-        public String email;
-        public String phoneNumber;
-        public String idKey;
-    }
-
-    public UserView toView() {
-        UserView v = new UserView();
-        v.username = username;
-        v.fullName = (fullName == null || fullName.isEmpty()) ? username : fullName;
-        v.role = role.name();
-        v.verified = verified;
-        v.email = email;
-        v.phoneNumber = phoneNumber;
-        v.idKey = idKey;
-        return v;
-    }
 }
