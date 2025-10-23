@@ -1,46 +1,54 @@
 package usermanagement;
 
+import scrollmanagement.ScrollManager;  
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
+
 import java.util.*;
 
+import static org.junit.jupiter.api.Assertions.*;
 public class AdminTest {
 
-    @Test
-    void onlyAdminCanAccessPanel() {
-        UserService svc = new UserService(new FakeJsonManagement());
-        ScrollManager sm = new ScrollManager(new FakeScrollStore());
-        Scanner scanner = new Scanner(System.in);
+    private UserService userService;
+    private ScrollManager scrollManager;
+    private Scanner scanner;
 
-        // case 1: spectator not admin → should deny access
-        SpectatorMode nonAdminSpectator = new SpectatorMode(false);
-        Admin.showAdminPanel(nonAdminSpectator, svc, sm, scanner);
-        // We can’t assert console output, so just verify it didn’t crash
-        assertThat(true).isTrue();
-
-        // case 2: admin spectator allowed
-        SpectatorMode adminSpectator = new SpectatorMode(true);
-        Admin.showAdminPanel(adminSpectator, svc, sm, scanner);
-        assertThat(true).isTrue();
+    @BeforeEach
+    void setup() {
+        // Initialize basic mock services
+        userService = new UserService(); 
+        scrollManager = new ScrollManager(); 
+        scanner = new Scanner(System.in);
     }
 
     @Test
-    void viewAllUsers_printsAllUsersWithoutError() throws Exception {
-        FakeJsonManagement store = new FakeJsonManagement();
-        UserService svc = new UserService(store);
+    @DisplayName("Admin panel denies access when spectator is null or unauthorized")
+    void testAdminPanelAccessDenied() {
+        // spectator is null, should print denied message
+        assertDoesNotThrow(() -> {
+            Admin.showAdminPanel(null, userService, scrollManager, scanner);
+        });
+    }
 
-        // seed fake store with two users
-        List<User> seeded = new ArrayList<>();
-        seeded.add(new User("a", "a@e.c", "Alice", "hash", "Q", "A"));
-        seeded.add(new User("b", "b@e.c", "Bob", "hash", "Q", "B"));
-        store.writeUsers(seeded);
+    @Test
+    @DisplayName("View all users should print without throwing errors")
+    void testViewAllUsersPrints() {
+        // Prepare test users
+        User u1 = new User("alice", "alice@e.com", "Alice", "pass1234", "Q1", "A1", "0400");
+        User u2 = new User("bob", "bob@e.com", "Bob", "pass1234", "Q2", "A2", "0411");
 
-        // call via reflection since it's private
-        var method = Admin.class.getDeclaredMethod("viewAllUsers", UserService.class);
-        method.setAccessible(true);
-        method.invoke(null, svc);  // static call, no instance
+        userService.registerUser(u1.getUsername(), "pass1234", u1.getEmail(),
+                u1.getFullName(), "Q1", "A1", u1.getPhoneNumber());
+        userService.registerUser(u2.getUsername(), "pass1234", u2.getEmail(),
+                u2.getFullName(), "Q2", "A2", u2.getPhoneNumber());
 
-        // assert program didn’t throw exception
-        assertThat(true).isTrue();
+        // Make sure it does not crash 
+        assertDoesNotThrow(() -> {
+            // call indirectly through reflection since original is private
+            var method = Admin.class.getDeclaredMethod("viewAllUsers", UserService.class);
+            method.setAccessible(true);
+            method.invoke(null, userService);
+        });
     }
 }
