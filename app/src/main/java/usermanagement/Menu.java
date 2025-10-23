@@ -14,20 +14,19 @@ import scrollmanagement.Scroll;
 import scrollmanagement.ScrollManager;
 import java.time.format.DateTimeFormatter;
 
-
 public class Menu {
     private static final UserService userService = new UserService();
     private static final Scanner scanner = new Scanner(System.in);
     private static final JsonManagement persistenceManager = new JsonManagement();
-    private static final ScrollManager scrollManager = new ScrollManager();
-    
+    private static SpectatorMode spectator;
     private static boolean running = true;
+
+    private static final ScrollManager scrollManager = new ScrollManager();
 
     public static void show() {
         System.out.println("====================================");
         System.out.println("   Virtual Scroll Access System (VSAS)");
         System.out.println("====================================");
-
         while (running) {
             System.out.println("\nMain Menu");
             System.out.println("1. Login");
@@ -36,7 +35,6 @@ public class Menu {
             System.out.println("4. Forgot Password");
             System.out.println("5. Exit");
             System.out.print("Select an option: ");
-
             String choice = scanner.nextLine().trim();
 
             switch (choice) {
@@ -47,7 +45,8 @@ public class Menu {
                     handleRegister(); 
                     break;
                 case "3":
-                    Guest.showPage();
+                    Guest realGuest = new Guest(); 
+                    realGuest.startSession(scanner); 
                     break;
                 case "4":
                     handleReset();
@@ -73,9 +72,140 @@ public class Menu {
     
         if (loggedInUser != null) {
             System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
-            showUserMenu(loggedInUser); 
+            spectator = new SpectatorMode(loggedInUser);
+
+            if (loggedInUser.getRole() == User.Role.ADMIN) {
+                chooseAdminEntry(loggedInUser);
+            } else {
+                showUserMenu(loggedInUser);
+            }
         } else {
             System.out.println("Login failed. Please check your credentials.");
+        }
+    }
+
+
+    private static void chooseAdminEntry(User adminUser) {
+        while (true) {
+            System.out.println("\n------------------------------------");
+            System.out.println("--- " + adminUser.getFullName() + " (ADMIN) Entry ---");
+            System.out.println("0. Logout");
+            System.out.println("1. Continue as ADMIN (normal view)");
+            System.out.println("2. View as GENERAL (Spectator)");
+            System.out.println("3. View as GUEST (Spectator)");
+            System.out.print("Select an option: ");
+            String choice = scanner.nextLine().trim();
+
+            switch (choice) {
+                case "0":
+                    spectator = null;
+                    System.out.println("You have been logged out.");
+                    return; 
+
+                case "1": 
+                    if (spectator.isOn()) spectator.exit();
+                    showAdminMenu(adminUser);
+                    break; 
+
+                case "2": 
+                    spectator.enter(SpectatorMode.As.GENERAL);
+                    showUserMenu(adminUser); 
+                    break; 
+
+                case "3":
+                    spectator.enter(SpectatorMode.As.GUEST); 
+                    showGuestSpectatorMenu(adminUser); 
+                    break; 
+
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
+        } 
+    }
+    private static void showGuestSpectatorMenu(User adminUser) {
+        boolean loop = true;
+        while (loop) {
+            System.out.println("\n------------------------------------");
+            printViewBadge(); 
+            Guest.showSpectatorPage(adminUser.getFullName()); 
+
+            System.out.println("1. View all scrolls");
+            System.out.println("0. Back (Return to Admin)"); 
+            System.out.print("Select an option: ");
+
+            String choice = scanner.nextLine().trim();
+            switch (choice) {
+                case "1":
+                    System.out.println("Viewing scrolls...");
+                    handleViewScrolls(false);
+                    break;
+                case "0":
+                    loop = false; 
+                    break;
+                default:
+                    System.out.println("[Guest Mode] You cannot perform this action.");
+            }
+        }
+    }
+
+    private static void printViewBadge() {
+        if (spectator == null) return;
+        if (spectator.isOn()) {
+            System.out.println("[VIEWING AS: " + spectator.viewRole() + " (SPECTATOR)]");
+        } else {
+            System.out.println("[ROLE: " + spectator.viewRole() + "]");
+        }
+    }
+
+    private static void showAdminMenu(User adminUser) {
+        boolean loop = true;
+        while (loop) {
+            System.out.println("\n------------------------------------");
+            printViewBadge(); 
+            System.out.println("--- " + adminUser.getFullName() + " (ADMIN) Menu ---");
+            System.out.println("1. Admin panel (users & stats)");
+            System.out.println("2. Change view (Spectator)");      
+            System.out.println("3. View all scrolls");
+            System.out.println("4. Upload a new scroll");
+            System.out.println("5. Update my profile");
+            System.out.println("0. Logout");
+            System.out.print("Select an option: ");
+    
+            String choice = scanner.nextLine().trim();
+            switch (choice) {
+                case "1":
+                    if (spectator.canSeeAdminPanel()) {
+                        Admin.showAdminPanel(spectator, userService, scrollManager, scanner);
+                    } else {
+                        System.out.println("[Hidden] Admin panel is not available in current view.");
+                    }
+                    break;
+    
+                case "2":
+                    chooseAdminEntry(adminUser);
+                    return;
+    
+                case "3":
+                    handleViewScrolls(true);
+                    break;
+    
+                case "4":
+                    handleUploadScroll(adminUser);
+                    break;
+    
+                case "5":
+                    //handleUpdateProfile(adminUser);
+                    break;
+    
+                case "0":
+                    loop = false;
+                    spectator = null;
+                    System.out.println("You have been logged out.");
+                    break;
+    
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
         }
     }
     
@@ -94,7 +224,7 @@ public class Menu {
 
             switch (choice) {
                 case "1":
-                    handleViewScrolls();
+                    handleViewScrolls(true);
                     break;
                 case "2":
                     handleUploadScroll(currentUser);
@@ -119,7 +249,118 @@ public class Menu {
         }
     }
 
-    private static void handleViewScrolls() {
+
+
+    private static void handleRegister() {
+        System.out.println("\n--- New User Registration ---");
+        String email;
+        String username;
+        String password;
+        while (true) {
+            System.out.print("Enter email: ");
+            email = scanner.nextLine().trim();
+            if (!email.contains("@")) {
+                System.out.println("Invalid email format. Please try again.");
+                continue;
+            }
+            String realCode = userService.sendEmailVerificationCode(email);
+            if (realCode.equals("ERROR_EMAIL_EXISTS")) {
+                System.out.println("Email already registered. Please use a different email.");
+                continue;
+            }
+            System.out.print("Enter the verification code sent to your email: ");
+            String code = scanner.nextLine().trim();
+            if (code.equals(realCode)) {
+                System.out.println("Email verified successfully!");
+                break;
+            } else {
+                System.out.println("Incorrect code. Please re-enter your email to get a new verification code.\n");
+            }
+        }
+        
+        while (true){
+            System.out.print("Enter username: ");
+            username = scanner.nextLine().trim();
+            List<User> users = persistenceManager.readUsers();
+            boolean b = false;
+            for (User u : users) {
+                if (Objects.equals(u.getUsername(), username)) {
+                    System.out.println("Username already exists.");
+                    b = true;
+                }
+            }
+            if (b){continue;}
+            break;
+        }
+
+        while (true){
+            System.out.print("Enter password (8 alphanumeric characters): ");
+            password = scanner.nextLine().trim();
+            if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
+                System.out.println("Password must be exactly 8 characters long and only contain letters or digits.");
+                continue;
+            }
+            break;
+        }
+
+        System.out.print("Enter full name: ");
+        String fullName = scanner.nextLine().trim();
+        System.out.print("Enter phone number: ");
+        String phoneNumber = scanner.nextLine().trim();
+        System.out.print("Enter security question: ");
+        String securityQuestion = scanner.nextLine().trim();
+        System.out.print("Enter answer: ");
+        String securityAnswer = scanner.nextLine().trim();
+          
+        String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer, phoneNumber);
+    
+        switch (result) {
+            case "SUCCESS":
+                System.out.println("Registration successful! You can now log in.");
+                break;
+            default:
+                System.out.println("An unknown error occurred during registration.");
+        }
+    }
+
+    private static void handleReset() {
+        System.out.println("\n--- Password Reset ---");
+        System.out.print("Enter your username: ");
+        String username = scanner.nextLine().trim();
+
+        String question = userService.getSecurityQuestionByUsername(username);
+        if (question == null) {
+            System.out.println("This username does not exist.");
+            return;
+        }
+
+        System.out.println("Security Question: " + question);
+        System.out.print("Enter your answer: ");
+        String answer = scanner.nextLine().trim();
+
+        if (!userService.verifySecurityAnswerByUsername(username, answer)) {
+            System.out.println("Incorrect answer. Password reset failed.");
+            return;
+        }
+
+        System.out.print("Enter your new password (8 alphanumeric characters): ");
+        String newPassword = scanner.nextLine().trim();
+        String result = userService.resetPasswordByUsername(username, newPassword);
+
+        if ("SUCCESS".equals(result)) {
+            System.out.println("Your password has been successfully reset. You can now log in.");
+        } else {
+            System.out.println("Password reset failed: " + result);
+        }
+    }
+
+    private static void exit() {
+        System.out.println("Exiting VSAS. Goodbye!");
+        running = false;
+        scanner.close(); 
+    }
+
+    public static void handleViewScrolls(boolean allowInteraction) {
         while (true) {
             System.out.println("\n--- All Available Scrolls ---");
             List<Scroll> scrolls = scrollManager.getAllScrolls();
@@ -141,34 +382,44 @@ public class Menu {
                         s.getDownloadCount());
             }
 
-            System.out.println("\nOptions:");
-            System.out.println("  [number]  → Preview scroll");
-            System.out.println("  [s]       → Search scrolls");
-            System.out.println("  [q]       → Return to previous menu");
-            System.out.print("Enter choice: ");
+            if (allowInteraction) {
+                System.out.println("\nOptions:");
+                System.out.println("  [number]  → Preview scroll");
+                System.out.println("  [s]       → Search scrolls");
+                System.out.println("  [q]       → Return to previous menu");
+                System.out.print("Enter choice: ");
 
-            String choice = scanner.nextLine().trim();
+                String choice = scanner.nextLine().trim();
 
-            if (choice.equalsIgnoreCase("q")) {
-                return;
-            } else if (choice.equalsIgnoreCase("s")) {
-                handleSearchScrolls();
-            } else {
-                try {
-                    int index = Integer.parseInt(choice) - 1;
-                    if (index < 0 || index >= scrolls.size()) {
-                        System.out.println("Invalid scroll number.");
-                        continue;
+                if (choice.equalsIgnoreCase("q")) {
+                    return;
+                } else if (choice.equalsIgnoreCase("s")) {
+                    handleSearchScrolls();
+                } else {
+                    try {
+                        int index = Integer.parseInt(choice) - 1;
+                        if (index < 0 || index >= scrolls.size()) {
+                            System.out.println("Invalid scroll number.");
+                            continue;
+                        }
+                        Scroll selected = scrolls.get(index);
+                        previewAndConfirmDownload(selected); 
+                    } catch (NumberFormatException e) {
+                        System.out.println("Invalid input. Please enter a number, 's', or 'q'.");
                     }
-
-                    Scroll selected = scrolls.get(index);
-                    previewAndConfirmDownload(selected);
-                } catch (NumberFormatException e) {
-                    System.out.println("Invalid input. Please enter a number, 's', or 'q'.");
+                }
+            } else {
+                System.out.println("\n(Guests can only browse. Press 'q' to return.)");
+                System.out.print("Enter choice: ");
+                String choice = scanner.nextLine().trim();
+                if (choice.equalsIgnoreCase("q")) {
+                    return;
                 }
             }
         }
     }
+
+
     private static void previewAndConfirmDownload(Scroll scroll) {
         File file = scroll.getBinaryFile();
         if (!file.exists()) {
@@ -205,7 +456,6 @@ public class Menu {
             System.out.println("Download cancelled.");
         }
     }
-
 
 
     private static void handleUploadScroll(User currentUser) {
@@ -309,9 +559,6 @@ public class Menu {
         }
     }
 
-
-
-
     private static void handleRemoveScroll(User currentUser) {
         System.out.println("\n--- Remove My Scrolls ---");
         List<Scroll> userScrolls = scrollManager.getScrollsByUploader(currentUser.getUsername());
@@ -372,9 +619,6 @@ public class Menu {
             System.out.println("Delete cancelled.");
         }
     }
-
-
-
 
     private static void handleSearchScrolls() {
         System.out.println("\n--- Search Scrolls ---");
@@ -457,113 +701,4 @@ public class Menu {
 
 
 
-    private static void handleRegister() {
-        System.out.println("\n--- New User Registration ---");
-        String email;
-        String username;
-        String password;
-        while (true) {
-            System.out.print("Enter email: ");
-            email = scanner.nextLine().trim();
-            if (!email.contains("@")) {
-                System.out.println("Invalid email format. Please try again.");
-                continue;
-            }
-            String realCode = userService.sendEmailVerificationCode(email);
-            if (realCode.equals("ERROR_EMAIL_EXISTS")) {
-                System.out.println("Email already registered. Please use a different email.");
-                continue;
-            }
-            System.out.print("Enter the verification code sent to your email: ");
-            String code = scanner.nextLine().trim();
-            if (code.equals(realCode)) {
-                System.out.println("Email verified successfully!");
-                break;
-            } else {
-                System.out.println("Incorrect code. Please re-enter your email to get a new verification code.\n");
-            }
-        }
-        
-        while (true){
-            System.out.print("Enter username: ");
-            username = scanner.nextLine().trim();
-            List<User> users = persistenceManager.readUsers();
-            boolean b = false;
-            for (User u : users) {
-                if (Objects.equals(u.getUsername(), username)) {
-                    System.out.println("Username already exists.");
-                    b = true;
-                }
-            }
-            if (b){continue;}
-            break;
-        }
-
-        while (true){
-            System.out.print("Enter password (8 alphanumeric characters): ");
-            password = scanner.nextLine().trim();
-            if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
-                System.out.println("Password must be exactly 8 characters long and only contain letters or digits.");
-                continue;
-            }
-            break;
-        }
-
-        System.out.print("Enter full name: ");
-        String fullName = scanner.nextLine().trim();
-        System.out.print("Enter phone number: ");
-        String phoneNumber = scanner.nextLine().trim();
-        System.out.print("Enter security question: ");
-        String securityQuestion = scanner.nextLine().trim();
-        System.out.print("Enter answer: ");
-        String securityAnswer = scanner.nextLine().trim();
-          
-       
-        String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer, phoneNumber);
-    
-        switch (result) {
-            case "SUCCESS":
-                System.out.println("Registration successful! You can now log in.");
-                break;
-            default:
-                System.out.println("An unknown error occurred during registration.");
-        }
-    }
-
-    private static void handleReset() {
-        System.out.println("\n--- Password Reset ---");
-        System.out.print("Enter your username: ");
-        String username = scanner.nextLine().trim();
-
-        String question = userService.getSecurityQuestionByUsername(username);
-        if (question == null) {
-            System.out.println("This username does not exist.");
-            return;
-        }
-
-        System.out.println("Security Question: " + question);
-        System.out.print("Enter your answer: ");
-        String answer = scanner.nextLine().trim();
-
-        if (!userService.verifySecurityAnswerByUsername(username, answer)) {
-            System.out.println("Incorrect answer. Password reset failed.");
-            return;
-        }
-
-        System.out.print("Enter your new password (8 alphanumeric characters): ");
-        String newPassword = scanner.nextLine().trim();
-        String result = userService.resetPasswordByUsername(username, newPassword);
-
-        if ("SUCCESS".equals(result)) {
-            System.out.println("Your password has been successfully reset. You can now log in.");
-        } else {
-            System.out.println("Password reset failed: " + result);
-        }
-    }
-
-    private static void exit() {
-        System.out.println("Exiting VSAS. Goodbye!");
-        running = false;
-        scanner.close(); 
-    }
 }
