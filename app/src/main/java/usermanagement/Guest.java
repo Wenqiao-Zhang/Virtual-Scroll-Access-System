@@ -28,7 +28,7 @@ public final class Guest {
             switch (choice) {
                 case "1":
                     System.out.println("Viewing scrolls...");
-                    Menu.handleViewScrolls(false);
+                    Menu.handleViewScrolls(null, true);
                     break;
                 case "0":
                     loop = false; 

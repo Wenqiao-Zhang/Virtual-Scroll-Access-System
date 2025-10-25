@@ -48,7 +48,8 @@ public class Menu {
                     handleRegister(); 
                     break;
                 case "3":
-                    Guest.showPage();
+                    Guest realGuest = new Guest(); 
+                    realGuest.startSession(scanner); 
                     break;
                 case "4":
                     handleReset();
@@ -85,14 +86,14 @@ public class Menu {
         while (userMenuRunning) {
             System.out.println("\n--- " + currentUser.displayLabel() + " Menu ---");
             System.out.println("1. View all scrolls");
-            System.out.println("5. Update my profile");
-            System.out.println("6. Logout");
+            System.out.println("2. Update my profile");
+            System.out.println("3. Logout");
             System.out.print("Select an option: ");
             String choice = scanner.nextLine().trim();
 
             switch (choice) {
                 case "1":
-                    handleViewScrolls(currentUser);
+                    handleViewScrolls(currentUser, false);
                     break;
                 case "2":
                     System.out.println("Updating profile...");
@@ -108,21 +109,29 @@ public class Menu {
         }
     }
 
-    private static void handleViewScrolls(User currentUser) {
+    public static void handleViewScrolls(User currentUser, boolean isGuest) {
         while (true) {
             System.out.println("\n--- All Available Scrolls ---");
             List<Scroll> scrolls = scrollManager.getAllScrolls();
+    
+            // Handle case where no scrolls exist
             if (scrolls.isEmpty()) {
                 System.out.println("No scrolls available.");
-                System.out.println("[u] Upload new scroll  |  [q] Return");
-                System.out.print("Enter choice: ");
-                String choice = scanner.nextLine().trim().toLowerCase();
-                if (choice.equals("u")) {
-                    handleUploadScroll(currentUser);
+                if (!isGuest) {
+                    System.out.println("[u] Upload new scroll  |  [q] Return");
+                    System.out.print("Enter choice: ");
+                    String choice = scanner.nextLine().trim().toLowerCase();
+                    if (choice.equals("u")) {
+                        handleUploadScroll(currentUser);
+                    }
+                } else {
+                    System.out.println("[q] Return");
+                    System.out.print("Enter choice: ");
+                    scanner.nextLine();
                 }
                 return;
             }
-
+    
             System.out.printf("%-4s %-25s %-15s %-25s %-10s%n",
                     "No.", "Scroll Name", "Uploader ID", "Upload Date", "Downloads");
             System.out.println("--------------------------------------------------------------------------");
@@ -135,21 +144,30 @@ public class Menu {
                         s.getUploadDate().toString(),
                         s.getDownloadCount());
             }
-
+    
+            // Display options
             System.out.println("\nOptions:");
             System.out.println("  [number]  → Preview scroll");
-            System.out.println("  [u]       → Upload new scroll");
+            if (!isGuest) {
+                System.out.println("  [u]       → Upload new scroll");
+            } else {
+                System.out.println("  (Guests cannot upload scrolls)");
+            }
             System.out.println("  [s]       → Search scrolls");
             System.out.println("  [q]       → Return to previous menu");
             System.out.print("Enter choice: ");
-
+    
             String choice = scanner.nextLine().trim().toLowerCase();
-
+    
             switch (choice) {
                 case "q":
                     return;
                 case "u":
-                    handleUploadScroll(currentUser);
+                    if (isGuest) {
+                        System.out.println("Guests cannot upload scrolls.");
+                    } else {
+                        handleUploadScroll(currentUser);
+                    }
                     break;
                 case "s":
                     handleSearchScrolls();
@@ -162,13 +180,20 @@ public class Menu {
                             continue;
                         }
                         Scroll selected = scrolls.get(index);
-                        previewAndConfirmDownload(selected, currentUser);
+    
+                        if (isGuest) {
+                            // Guests can only preview (no downloads tracked)
+                            previewScroll(selected); // lightweight preview method
+                        } else {
+                            previewAndConfirmDownload(selected, currentUser);
+                        }
                     } catch (NumberFormatException e) {
                         System.out.println("Invalid input. Please enter a number or command.");
                     }
             }
         }
     }
+    
 
     private static void previewAndConfirmDownload(Scroll scroll, User currentUser) {
         File file = scroll.getBinaryFile();
@@ -245,7 +270,7 @@ public class Menu {
                     if (confirm.equals("y")) {
                         boolean removed = scrollManager.removeScroll(scroll.getScrollId(), currentUser.getUsername());
                         System.out.println(removed ? "Scroll deleted successfully." : "Failed to delete scroll.");
-                        return; // 返回列表
+                        return; 
                     } else {
                         System.out.println("Delete cancelled.");
                     }
@@ -620,5 +645,14 @@ public class Menu {
         System.out.println("Exiting VSAS. Goodbye!");
         running = false;
         scanner.close(); 
+    }
+
+    private static void previewScroll(Scroll selected) {
+        System.out.println("\n--- Previewing Scroll ---");
+        System.out.println("Name: " + selected.getScrollName());
+        System.out.println("Uploader: " + selected.getUploaderId());
+        System.out.println("Upload Date: " + selected.getUploadDate());
+        System.out.println("Downloads: " + selected.getDownloadCount());
+        System.out.println("\n[Guests cannot download this scroll.]");
     }
 }
