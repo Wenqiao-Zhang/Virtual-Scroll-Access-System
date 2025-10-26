@@ -70,20 +70,42 @@ public class Menu {
         String username = scanner.nextLine();
         System.out.print("Enter password: ");
         String password = scanner.nextLine();
-
-
+    
         User loggedInUser = userService.loginUser(username, password);
-
+    
         if (loggedInUser != null) {
             System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
     
-            // Create spectator mode for this user
             SpectatorMode spectator = new SpectatorMode(loggedInUser);
 
-            if (spectator.isAdminNormalView()) {
-                System.out.println("[Admin] You have access to the Admin Panel.");
-                Admin.showAdminPanel(spectator, userService, scrollManager, scanner);
+            if (loggedInUser.getRole() == User.Role.ADMIN) {
+                while (true) {
+                    System.out.println("\nYou are logged in as an ADMIN. Choose your mode:");
+                    System.out.println("1. Admin Panel (normal view)");
+                    System.out.println("2. Spectator Mode");
+                    System.out.println("3. Logout");
+                    System.out.print("Select an option: ");
+    
+                    String choice = scanner.nextLine().trim();
+                    switch (choice) {
+                        case "1":
+                            Admin.showAdminPanel(spectator, userService, scrollManager, scanner);
+                            break;
+    
+                        case "2":
+                            handleSpectatorMode(spectator);
+                            break;
+    
+                        case "3":
+                            System.out.println("Logging out...");
+                            return;
+    
+                        default:
+                            System.out.println("Invalid option. Please try again.");
+                    }
+                }
             } 
+
             else {
                 showUserMenu(loggedInUser);
             }
@@ -92,6 +114,7 @@ public class Menu {
             System.out.println("Login failed. Please check your credentials.");
         }
     }
+    
     
     private static void showUserMenu(User currentUser) {
         boolean userMenuRunning = true;
@@ -666,5 +689,42 @@ public class Menu {
         System.out.println("Upload Date: " + selected.getUploadDate());
         System.out.println("Downloads: " + selected.getDownloadCount());
         System.out.println("\n[Guests cannot download this scroll.]");
+    }
+
+    private static void handleSpectatorMode(SpectatorMode spectator) {
+        while (true) {
+            System.out.println("\n--- Spectator Mode ---");
+            System.out.println("1. View as GENERAL user");
+            System.out.println("2. View as GUEST user");
+            System.out.println("3. Back to previous menu");
+            System.out.print("Select: ");
+    
+            String choice = scanner.nextLine().trim();
+    
+            switch (choice) {
+                case "1":
+                    spectator.enter(SpectatorMode.As.GENERAL);
+                    System.out.println("Now spectating as GENERAL user.");
+                    showUserMenu(spectator.actualUser());
+                    spectator.exit();
+                    return;
+    
+                case "2":
+                    spectator.enter(SpectatorMode.As.GUEST);
+                    System.out.println("Now spectating as GUEST user.");
+                    Guest guestMode = new Guest();
+                    guestMode.startSession(scanner);
+                    spectator.exit();
+                    return;
+    
+                case "3":
+                    spectator.exit();
+                    System.out.println("Returning to admin options...");
+                    return;
+    
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
+        }
     }
 }
