@@ -70,7 +70,8 @@ public class Menu {
         String username = scanner.nextLine();
         System.out.print("Enter password: ");
         String password = scanner.nextLine();
-    
+
+
         User loggedInUser = userService.loginUser(username, password);
 
         if (loggedInUser != null) {
