@@ -43,21 +43,45 @@ public final class Admin {
     private static void viewAllUsers(UserService userService) {
         List<User> users = userService.getAllUsers();
         System.out.println("\n--- All Registered Users ---");
-        System.out.println("\n- NAME         | ROLE       | EMAIL                      | PHONE  ");
+
+        final String fmt = "- %-12s | %-10s | %-30s | %-12s%n";
+        System.out.printf(fmt, "NAME", "ROLE", "EMAIL", "PHONE");
+        
         for (User u : users) {
-            System.out.printf("- %-12s | %-10s | %-25s | %-12s\n",
-                    u.getUsername(), u.getRole(), u.getEmail(), u.getPhoneNumber());
+            System.out.printf(fmt,u.getUsername(),u.getRole(),
+                    u.getEmail(),u.getPhoneNumber());
         }
     }
 
     private static void addUser(UserService userService, Scanner scanner) {
         System.out.println("\n--- Add New User ---");
+    
+        System.out.print("Email: ");
+        String email = scanner.nextLine().trim();
+    
+        String codeSent = userService.sendEmailVerificationCode(email);
+        if ("ERROR_EMAIL_EXISTS".equals(codeSent)) {
+            System.out.println("[Fail] This email already exists.");
+            return;
+        }
+        if ("ERROR_EMAIL_SEND".equals(codeSent) || "ERROR_SMTP_CONFIG".equals(codeSent)) {
+            System.out.println("[Fail] Failed to send verification email.");
+            return;
+        }
+
+        System.out.print("Enter the 6-digit code: ");
+        String codeInput = scanner.nextLine().trim();
+    
+        if (!codeInput.equals(codeSent)) {
+            System.out.println("[Fail] Wrong verification code.");
+            return;
+        }
+    
+        
         System.out.print("Username: ");
         String username = scanner.nextLine().trim();
         System.out.print("Password (8 alphanumeric): ");
         String password = scanner.nextLine().trim();
-        System.out.print("Email: ");
-        String email = scanner.nextLine().trim();
         System.out.print("Full name: ");
         String fullName = scanner.nextLine().trim();
         System.out.print("Phone: ");
@@ -141,3 +165,4 @@ public final class Admin {
         }
     }
 }
+

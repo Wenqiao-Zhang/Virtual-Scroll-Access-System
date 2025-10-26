@@ -26,6 +26,9 @@ public class UserService {
             if (Objects.equals(u.getUsername(), username)) {
                 return "ERROR_USERNAME_EXISTS";
             }
+            if (u.getEmail().equalsIgnoreCase(email)) {
+                return "ERROR_EMAIL_EXISTS";
+            }
         }
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));  
         User newUser = new User(username, email, fullName, hashedPassword, phoneNumber, securityQuestion,securityAnswer);     
