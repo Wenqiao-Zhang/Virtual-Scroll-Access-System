@@ -70,12 +70,24 @@ public class Menu {
         String username = scanner.nextLine();
         System.out.print("Enter password: ");
         String password = scanner.nextLine();
-    
+
+
         User loggedInUser = userService.loginUser(username, password);
-    
+
         if (loggedInUser != null) {
             System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
-            showUserMenu(loggedInUser); 
+    
+            // Create spectator mode for this user
+            SpectatorMode spectator = new SpectatorMode(loggedInUser);
+
+            if (spectator.isAdminNormalView()) {
+                System.out.println("[Admin] You have access to the Admin Panel.");
+                Admin.showAdminPanel(spectator, userService, scrollManager, scanner);
+            } 
+            else {
+                showUserMenu(loggedInUser);
+            }
+    
         } else {
             System.out.println("Login failed. Please check your credentials.");
         }
