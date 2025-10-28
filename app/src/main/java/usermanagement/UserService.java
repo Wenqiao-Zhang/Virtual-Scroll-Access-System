@@ -16,9 +16,7 @@ public class UserService {
     private final JsonManagement persistenceManager = new JsonManagement();
 
     public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer, String phoneNumber) {
-    //public String registerUser(String username, String password, String email,String fullName) {
         List<User> users = persistenceManager.readUsers();
-
         if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
             return "ERROR_PASSWORD_INVALID";
         }
@@ -150,5 +148,89 @@ public class UserService {
         }
         return false;
     }
+
+    public boolean updateProfile(String username, String newName, String newPhone) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equals(username)) {
+                if (newName != null && !newName.isBlank()) {
+                    u.setFullName(newName);
+                }
+                if (newPhone != null && !newPhone.isBlank()) {
+                    u.setPhoneNumber(newPhone);
+                }
+                persistenceManager.writeUsers(users); 
+                return true;
+            }
+        }
+        return false;
+    }
     
+    public String changePassword(String username, String oldPwd, String newPwd) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                if (!BCrypt.checkpw(oldPwd, u.getPasswordHash())) {
+                    return "ERROR_OLD_PASSWORD_INCORRECT";
+                }
+                if (newPwd == null || !newPwd.matches("[A-Za-z0-9]{8}")) {
+                    return "ERROR_PASSWORD_INVALID";
+                }
+                u.setPasswordHash(BCrypt.hashpw(newPwd, BCrypt.gensalt(12)));
+                persistenceManager.writeUsers(users);
+                return "SUCCESS";
+            }
+        }
+        return "ERROR_USER_NOT_FOUND";
+    }
+
+    public boolean completeEmailChange(String username, String newEmail) {
+        if (username == null || newEmail == null) return false;
+    
+        if (emailExistsIgnoreCase(newEmail)) {
+            return false;
+        }
+    
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername() != null && u.getUsername().equalsIgnoreCase(username)) {
+                u.setEmail(newEmail);             
+                persistenceManager.writeUsers(users);
+                return true;
+            }
+        }
+        return false; 
+    }
+
+    private boolean emailExistsIgnoreCase(String email) {
+        if (email == null) return false;
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getEmail() != null && u.getEmail().equalsIgnoreCase(email)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public String requestEmailChange(String newEmail) {
+        if (emailExistsIgnoreCase(newEmail)) {
+            return "ERROR_EMAIL_EXISTS";
+        }
+        try {
+            return sendEmailVerificationCode(newEmail);
+        } catch (RuntimeException e) {
+
+            return "ERROR_EMAIL_SEND";
+        }
+    }
+
+    public boolean updateFullName(String username, String newName) {
+        return updateProfile(username, newName, null); 
+    }
+
+    public String updatePhoneNumber(String username, String newPhone) {
+        boolean ok = updateProfile(username, null, newPhone); 
+        return ok ? "SUCCESS" : "ERROR_USER_NOT_FOUND";
+    }
 }
