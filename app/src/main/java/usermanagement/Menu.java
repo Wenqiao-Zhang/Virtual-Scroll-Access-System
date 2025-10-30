@@ -352,14 +352,37 @@ public class Menu {
                         System.out.println("You do not have permission to perform this action.");
                         break;
                     }
-                    System.out.print("Enter new scroll name (leave empty to cancel): ");
-                    String newName = scanner.nextLine().trim();
-                    if (newName.isEmpty()) {
-                        System.out.println("Edit cancelled.");
-                    } else {
-                        boolean success = scrollManager.updateScrollName(scroll.getScrollId(), newName, currentUser.getUsername());
-                        System.out.println(success ? "Scroll name updated successfully!" : "Failed to update scroll name.");
+                    System.out.print("Do you want to rename this scroll? (y/n): ");
+                    String renameChoice = scanner.nextLine().trim().toLowerCase();
+                    if (renameChoice.equals("y")) {
+                        System.out.print("Enter new scroll name (leave empty to cancel): ");
+                        String newName = scanner.nextLine().trim();
+                        if (newName.isEmpty()) {
+                            System.out.println("Rename cancelled.");
+                        } else {
+                            boolean success = scrollManager.updateScrollName(scroll.getScrollId(), newName, currentUser.getUsername());
+                            System.out.println(success ? "Scroll name updated successfully!" : "Failed to update scroll name.");
+                        }
                     }
+                    System.out.print("Do you want to edit the scroll content? (y/n): ");
+                    String editChoice = scanner.nextLine().trim().toLowerCase();
+                    if (editChoice.equals("y")) {
+                        file = scroll.getBinaryFile();
+                        if (!file.exists()) {
+                            System.out.println("File not found: " + file.getAbsolutePath());
+                            break;
+                        }
+                        try {
+                            ProcessBuilder pb = new ProcessBuilder("nano", file.getAbsolutePath());
+                            pb.inheritIO();
+                            Process process = pb.start();
+                            process.waitFor();
+                            System.out.println("Changes saved successfully!");
+                        } catch (IOException | InterruptedException ex) {
+                            System.out.println("Error launching nano: " + ex.getMessage());
+                        }
+                    }
+
                     break;
 
                 case "r":
@@ -377,28 +400,64 @@ public class Menu {
                         System.out.println("Delete cancelled.");
                     }
                     break;
-                case "b":
-                    return;
-                default:
-                    System.out.println("Invalid option. Please try again.");
+                    case "b":
+                        return;
+                    default:
+                        System.out.println("Invalid option. Please try again.");
+                }
             }
         }
-    }
-
+    
     private static void handleUploadScroll(User currentUser) {
         System.out.println("\n--- Upload a New Scroll ---");
-        System.out.print("Enter scroll name: ");
-        String name = scanner.nextLine().trim();
-        System.out.print("Enter file path: ");
-        String path = scanner.nextLine().trim();
-        File file = new File(path);
-        if (!file.exists()) {
-            System.out.println("File not found. Upload cancelled.");
+        System.out.print("Do you want to (1) upload an existing file or (2) create a new one with nano? Enter 1 or 2: ");
+        String option = scanner.nextLine().trim();
+    
+        File file = null;
+        String name = null;
+    
+        if ("1".equals(option)) {
+            System.out.print("Enter scroll name: ");
+            name = scanner.nextLine().trim();
+            System.out.print("Enter file path: ");
+            String path = scanner.nextLine().trim();
+            file = new File(path);
+            if (!file.exists()) {
+                System.out.println("File not found. Upload cancelled.");
+                return;
+            }
+    
+        } else if ("2".equals(option)) {
+            System.out.print("Enter new scroll name: ");
+            name = scanner.nextLine().trim();
+    
+            String safeName = name.replaceAll("[^a-zA-Z0-9_-]", "_");
+            file = new File(System.getProperty("user.home") + "/vsas_scroll_" + safeName + ".txt");
+
+            try {
+                if (!file.exists()) {
+                    file.createNewFile();
+                }
+                System.out.println("Opening nano editor... (Save with Ctrl+O, exit with Ctrl+X)");
+                ProcessBuilder pb = new ProcessBuilder("nano", file.getAbsolutePath());
+                pb.inheritIO();
+                Process process = pb.start();
+                process.waitFor();
+            } catch (IOException | InterruptedException e) {
+                System.out.println("Error launching nano: " + e.getMessage());
+                return;
+            }
+            System.out.println("Scroll file created successfully at " + file.getAbsolutePath());
+    
+        } else {
+            System.out.println("Invalid choice. Upload cancelled.");
             return;
         }
         scrollManager.addScroll(name, currentUser.getUsername(), file);
-        System.out.println("Scroll uploaded successfully.");
+        System.out.println("Scroll uploaded successfully!");
     }
+        
+    
 
     private static void handleEditScroll(User currentUser) {
         System.out.println("\n--- Edit My Scrolls ---");
