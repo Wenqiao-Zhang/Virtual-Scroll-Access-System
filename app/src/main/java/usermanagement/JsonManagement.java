@@ -3,26 +3,33 @@ package usermanagement;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
+import java.io.*;
 import java.lang.reflect.Type;
+import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class JsonManagement {
-    private static final String OUTPUT_FILE_PATH = "user.json";
+    private static final Path DATA_DIR = Paths.get("data");                 // ./data
+    private static final Path USERS_PATH = DATA_DIR.resolve("user.json");   // ./data/user.json
+
     private final Gson gson = new Gson();
 
-    public List<User> readUsers() {
-        File outputFile = new File(OUTPUT_FILE_PATH);
-
-        if (!outputFile.exists()) {
-            return new ArrayList<>();
+    public JsonManagement() {
+        try {
+            Files.createDirectories(DATA_DIR);
+            if (!Files.exists(USERS_PATH)) {
+                Files.writeString(USERS_PATH, "[]"); // init empty array
+            }
+            // Helpful one-time log to confirm the real file being used:
+            // System.out.println("[VSAS] Users JSON at: " + USERS_PATH.toAbsolutePath());
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to init data dir/files", e);
         }
+    }
 
-        try (FileReader reader = new FileReader(outputFile)) {
+    public List<User> readUsers() {
+        try (Reader reader = Files.newBufferedReader(USERS_PATH)) {
             Type userListType = new TypeToken<ArrayList<User>>(){}.getType();
             List<User> users = gson.fromJson(reader, userListType);
             return users == null ? new ArrayList<>() : users;
@@ -33,7 +40,8 @@ public class JsonManagement {
     }
 
     public void writeUsers(List<User> users) {
-        try (FileWriter writer = new FileWriter(OUTPUT_FILE_PATH)) {
+        try (Writer writer = Files.newBufferedWriter(USERS_PATH,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)) {
             gson.toJson(users, writer);
         } catch (IOException e) {
             System.out.println("Error writing to users file: " + e.getMessage());

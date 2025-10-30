@@ -14,14 +14,13 @@ import scrollmanagement.Scroll;
 import scrollmanagement.ScrollManager;
 import java.time.format.DateTimeFormatter;
 
+import loghistory.ActivityLogger;
 
 public class Menu {
     private static final UserService userService = new UserService();
     private static final Scanner scanner = new Scanner(System.in);
     private static final JsonManagement persistenceManager = new JsonManagement();
     private static final ScrollManager scrollManager = new ScrollManager();
-
-
     private static boolean running = true;
 
     public static void show() {
@@ -48,7 +47,8 @@ public class Menu {
                     handleRegister(); 
                     break;
                 case "3":
-                    Guest.showPage();
+                    Guest realGuest = new Guest(); 
+                    realGuest.startSession(scanner); 
                     break;
                 case "4":
                     handleReset();
@@ -74,31 +74,58 @@ public class Menu {
     
         if (loggedInUser != null) {
             System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
-            showUserMenu(loggedInUser); 
+            SpectatorMode spectator = new SpectatorMode(loggedInUser);
+            if (loggedInUser.getRole() == User.Role.ADMIN) {
+                while (true) {
+                    System.out.println("\nYou are logged in as an ADMIN. Choose your mode:");
+                    System.out.println("1. Admin Panel (normal view)");
+                    System.out.println("2. Spectator Mode");
+                    System.out.println("3. Logout");
+                    System.out.print("Select an option: ");
+                    String choice = scanner.nextLine().trim();
+                    switch (choice) {
+                        case "1":
+                            Admin.showAdminPanel(spectator, userService, scrollManager, scanner);
+                            break;
+                        case "2":
+                            handleSpectatorMode(spectator);
+                            break;
+                        case "3":
+                            ActivityLogger.task(loggedInUser.getUsername(), "logged out");
+                            System.out.println("Logging out...");
+                            return;
+                        default:
+                            System.out.println("Invalid option. Please try again.");
+                    }
+                }
+            } 
+            else {
+                showUserMenu(loggedInUser);
+            }
         } else {
             System.out.println("Login failed. Please check your credentials.");
         }
     }
-    
+
     private static void showUserMenu(User currentUser) {
         boolean userMenuRunning = true;
         while (userMenuRunning) {
             System.out.println("\n--- " + currentUser.displayLabel() + " Menu ---");
             System.out.println("1. View all scrolls");
-            System.out.println("5. Update my profile");
-            System.out.println("6. Logout");
+            System.out.println("2. Update my profile");
+            System.out.println("3. Logout");
             System.out.print("Select an option: ");
             String choice = scanner.nextLine().trim();
-
             switch (choice) {
                 case "1":
-                    handleViewScrolls(currentUser);
+                    handleViewScrolls(currentUser, false);
                     break;
                 case "2":
-                    System.out.println("Updating profile...");
+                    handleUpdateProfile(currentUser);
                     break;
                 case "3":
                     userMenuRunning = false;
+                    ActivityLogger.task(currentUser.getUsername(), "logged out");
                     System.out.println("You have been logged out.");
                     break;
                 default:
@@ -108,21 +135,32 @@ public class Menu {
         }
     }
 
-    private static void handleViewScrolls(User currentUser) {
+    public static void handleViewScrolls(User currentUser, boolean isGuest) {
+        if (!isGuest) {
+            ActivityLogger.task(currentUser.getUsername(), "viewed scroll list");
+        }
         while (true) {
             System.out.println("\n--- All Available Scrolls ---");
             List<Scroll> scrolls = scrollManager.getAllScrolls();
+
+            // Handle case where no scrolls exist
             if (scrolls.isEmpty()) {
                 System.out.println("No scrolls available.");
-                System.out.println("[u] Upload new scroll  |  [q] Return");
-                System.out.print("Enter choice: ");
-                String choice = scanner.nextLine().trim().toLowerCase();
-                if (choice.equals("u")) {
-                    handleUploadScroll(currentUser);
+                if (!isGuest) {
+                    System.out.println("[u] Upload new scroll  |  [q] Return");
+                    System.out.print("Enter choice: ");
+                    String choice = scanner.nextLine().trim().toLowerCase();
+                    if (choice.equals("u")) {
+                        handleUploadScroll(currentUser);
+                    }
+                } else {
+                    System.out.println("[q] Return");
+                    System.out.print("Enter choice: ");
+                    scanner.nextLine();
                 }
                 return;
             }
-
+    
             System.out.printf("%-4s %-25s %-15s %-25s %-10s%n",
                     "No.", "Scroll Name", "Uploader ID", "Upload Date", "Downloads");
             System.out.println("--------------------------------------------------------------------------");
@@ -135,24 +173,32 @@ public class Menu {
                         s.getUploadDate().toString(),
                         s.getDownloadCount());
             }
-
+    
+            // Display options
             System.out.println("\nOptions:");
             System.out.println("  [number]  → Preview scroll");
-            System.out.println("  [u]       → Upload new scroll");
+            if (!isGuest) {
+                System.out.println("  [u]       → Upload new scroll");
+            } else {
+                System.out.println("  (Guests cannot upload scrolls)");
+            }
             System.out.println("  [s]       → Search scrolls");
             System.out.println("  [q]       → Return to previous menu");
             System.out.print("Enter choice: ");
-
             String choice = scanner.nextLine().trim().toLowerCase();
-
+    
             switch (choice) {
                 case "q":
                     return;
                 case "u":
-                    handleUploadScroll(currentUser);
+                    if (isGuest) {
+                        System.out.println("Guests cannot upload scrolls.");
+                    } else {
+                        handleUploadScroll(currentUser);
+                    }
                     break;
                 case "s":
-                    handleSearchScrolls();
+                    handleSearchScrolls(currentUser, isGuest);
                     break;
                 default:
                     try {
@@ -162,11 +208,97 @@ public class Menu {
                             continue;
                         }
                         Scroll selected = scrolls.get(index);
-                        previewAndConfirmDownload(selected, currentUser);
+    
+                        if (isGuest) {
+                            // Guests can only preview (no downloads tracked)
+                            previewScroll(selected); // lightweight preview method
+                        } else {
+                            ActivityLogger.task(currentUser.getUsername(), "previewed scroll", selected.getScrollName());
+                            previewAndConfirmDownload(selected, currentUser);
+                        }
                     } catch (NumberFormatException e) {
                         System.out.println("Invalid input. Please enter a number or command.");
                     }
             }
+        }
+    }
+
+    private static void handleSearchScrolls(User currentUser, boolean isGuest) {
+        System.out.println("\n--- Search Scrolls ---");
+        System.out.println("Choose a filter type:");
+        System.out.println("1. Uploader ID");
+        System.out.println("2. Scroll ID");
+        System.out.println("3. Scroll Name");
+        System.out.println("4. Upload Date Range");
+        System.out.println("5. Back to previous menu");
+        System.out.print("Enter your choice: ");
+        String option = scanner.nextLine().trim();
+        List<Scroll> results = new ArrayList<>();
+        String searchType = "N/A";
+        String searchTerm = "";
+        switch (option) {
+            case "1": // uploader ID
+                System.out.print("Enter uploader name: ");
+                String uploaderId = scanner.nextLine().trim();
+                searchType = "by uploader";
+                searchTerm = uploaderId;
+                results = scrollManager.searchScrolls("", uploaderId, "", "", null, null);
+                break;
+            case "2": // scroll ID
+                System.out.print("Enter scroll ID: ");
+                String scrollId = scanner.nextLine().trim();
+                searchType = "by scroll_id";
+                searchTerm = scrollId;
+                results = scrollManager.searchScrolls("", "", scrollId, "", null, null);
+                break;
+            case "3": // scroll name
+                System.out.print("Enter scroll name keyword: ");
+                String name = scanner.nextLine().trim();
+                searchType = "by name";
+                searchTerm = name;
+                results = scrollManager.searchScrolls("", "", "", name, null, null);
+                break;
+            case "4": // upload date range
+                System.out.print("Enter start date (yyyy-MM-dd): ");
+                String startDate = scanner.nextLine().trim();
+                System.out.print("Enter end date (yyyy-MM-dd): ");
+                String endDate = scanner.nextLine().trim();
+                searchType = "by date range";
+                searchTerm = startDate + " to " + endDate;
+                LocalDateTime fromDate = null, toDate = null;
+                try {
+                    if (!startDate.isEmpty()) fromDate = LocalDateTime.parse(startDate + "T00:00:00");
+                    if (!endDate.isEmpty()) toDate = LocalDateTime.parse(endDate + "T23:59:59");
+                } catch (Exception e) {
+                    System.out.println("Invalid date format. Please use yyyy-MM-dd.");
+                    return;
+                }
+                results = scrollManager.searchScrolls("", "", "", "", fromDate, toDate);
+                break;
+            case "5":
+                return;
+            default:
+                System.out.println("Invalid choice. Please try again.");
+                return;
+        }
+        String searchUser = isGuest ? "GUEST_USER" : currentUser.getUsername();
+        ActivityLogger.task(searchUser, "searched scrolls", searchType + ": " + searchTerm);
+        if (results.isEmpty()) {
+            System.out.println("\nNo scrolls found matching your criteria.");
+            return;
+        }
+        System.out.println("\n--- Search Results ---");
+        System.out.printf("%-4s %-25s %-15s %-25s %-10s%n",
+                "No.", "Scroll Name", "Uploader ID", "Upload Date", "Downloads");
+        System.out.println("--------------------------------------------------------------------------");
+        for (int i = 0; i < results.size(); i++) {
+            Scroll s = results.get(i);
+            System.out.printf("%-4d %-25s %-15s %-25s %-10d%n",
+                    (i + 1),
+                    s.getScrollName(),
+                    s.getUploaderId(),
+                    s.getUploadDate().toString(),
+                    s.getDownloadCount());
         }
     }
 
@@ -176,13 +308,11 @@ public class Menu {
             System.out.println("Preview failed: file not found.");
             return;
         }
-
         System.out.println("\n--- Preview of " + scroll.getScrollName() + " ---");
         System.out.println("Uploader: " + scroll.getUploaderId());
         System.out.println("Upload Date: " + scroll.getUploadDate().format(DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm")));
         System.out.println("Downloads: " + scroll.getDownloadCount());
         System.out.println("\n--- Content ---");
-
         try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
             int linesShown = 0;
             String line;
@@ -197,9 +327,7 @@ public class Menu {
             System.out.println("Error previewing file: " + e.getMessage());
             return;
         }
-
         boolean isUploader = scroll.getUploaderId().equals(currentUser.getUsername());
-
         while (true) {
             System.out.println("\nOptions:");
             System.out.println("  [d] Download this scroll");
@@ -207,14 +335,13 @@ public class Menu {
             System.out.println("  [r] Remove this scroll");
             System.out.println("  [b] Back to scroll list");
             System.out.print("Enter choice: ");
-
             String choice = scanner.nextLine().trim().toLowerCase();
-
             switch (choice) {
                 case "d":
                     System.out.println("Downloading \"" + scroll.getScrollName() + "\"...");
                     if (scrollManager.downloadScroll(scroll.getScrollId())) {
                         System.out.println("Download complete!");
+                        ActivityLogger.task(currentUser.getUsername(), "downloaded scroll", scroll.getScrollName());
                     } else {
                         System.out.println("Download failed.");
                     }
@@ -245,23 +372,18 @@ public class Menu {
                     if (confirm.equals("y")) {
                         boolean removed = scrollManager.removeScroll(scroll.getScrollId(), currentUser.getUsername());
                         System.out.println(removed ? "Scroll deleted successfully." : "Failed to delete scroll.");
-                        return; // 返回列表
+                        return; 
                     } else {
                         System.out.println("Delete cancelled.");
                     }
                     break;
-
                 case "b":
                     return;
-
                 default:
                     System.out.println("Invalid option. Please try again.");
             }
         }
     }
-
-
-
 
     private static void handleUploadScroll(User currentUser) {
         System.out.println("\n--- Upload a New Scroll ---");
@@ -269,17 +391,14 @@ public class Menu {
         String name = scanner.nextLine().trim();
         System.out.print("Enter file path: ");
         String path = scanner.nextLine().trim();
-
         File file = new File(path);
         if (!file.exists()) {
             System.out.println("File not found. Upload cancelled.");
             return;
         }
-
         scrollManager.addScroll(name, currentUser.getUsername(), file);
         System.out.println("Scroll uploaded successfully.");
     }
-
 
     private static void handleEditScroll(User currentUser) {
         System.out.println("\n--- Edit My Scrolls ---");
@@ -365,8 +484,6 @@ public class Menu {
     }
 
 
-
-
     private static void handleRemoveScroll(User currentUser) {
         System.out.println("\n--- Remove My Scrolls ---");
         List<Scroll> userScrolls = scrollManager.getScrollsByUploader(currentUser.getUsername());
@@ -428,90 +545,7 @@ public class Menu {
         }
     }
 
-
-
-
-    private static void handleSearchScrolls() {
-        System.out.println("\n--- Search Scrolls ---");
-        System.out.println("Choose a filter type:");
-        System.out.println("1. Uploader ID");
-        System.out.println("2. Scroll ID");
-        System.out.println("3. Scroll Name");
-        System.out.println("4. Upload Date Range");
-        System.out.println("5. Back to previous menu");
-        System.out.print("Enter your choice: ");
-
-        String option = scanner.nextLine().trim();
-
-        List<Scroll> results = new ArrayList<>();
-
-        switch (option) {
-            case "1": // uploader ID
-                System.out.print("Enter uploader name: ");
-                String uploaderId = scanner.nextLine().trim();
-                results = scrollManager.searchScrolls("", uploaderId, "", "", null, null);
-                break;
-
-            case "2": // scroll ID
-                System.out.print("Enter scroll ID: ");
-                String scrollId = scanner.nextLine().trim();
-                results = scrollManager.searchScrolls("", "", scrollId, "", null, null);
-                break;
-
-            case "3": // scroll name
-                System.out.print("Enter scroll name keyword: ");
-                String name = scanner.nextLine().trim();
-                results = scrollManager.searchScrolls("", "", "", name, null, null);
-                break;
-
-            case "4": // upload date range
-                System.out.print("Enter start date (yyyy-MM-dd): ");
-                String startDate = scanner.nextLine().trim();
-                System.out.print("Enter end date (yyyy-MM-dd): ");
-                String endDate = scanner.nextLine().trim();
-
-                LocalDateTime fromDate = null, toDate = null;
-                try {
-                    if (!startDate.isEmpty()) fromDate = LocalDateTime.parse(startDate + "T00:00:00");
-                    if (!endDate.isEmpty()) toDate = LocalDateTime.parse(endDate + "T23:59:59");
-                } catch (Exception e) {
-                    System.out.println("Invalid date format. Please use yyyy-MM-dd.");
-                    return;
-                }
-
-                results = scrollManager.searchScrolls("", "", "", "", fromDate, toDate);
-                break;
-
-            case "5":
-                return;
-
-            default:
-                System.out.println("Invalid choice. Please try again.");
-                return;
-        }
-
-        if (results.isEmpty()) {
-            System.out.println("\nNo scrolls found matching your criteria.");
-            return;
-        }
-
-        System.out.println("\n--- Search Results ---");
-        System.out.printf("%-4s %-25s %-15s %-25s %-10s%n",
-                "No.", "Scroll Name", "Uploader ID", "Upload Date", "Downloads");
-        System.out.println("--------------------------------------------------------------------------");
-        for (int i = 0; i < results.size(); i++) {
-            Scroll s = results.get(i);
-            System.out.printf("%-4d %-25s %-15s %-25s %-10d%n",
-                    (i + 1),
-                    s.getScrollName(),
-                    s.getUploaderId(),
-                    s.getUploadDate().toString(),
-                    s.getDownloadCount());
-        }
-    }
-
-
-
+    
     private static void handleRegister() {
         System.out.println("\n--- New User Registration ---");
         String email;
@@ -572,10 +606,7 @@ public class Menu {
         String securityQuestion = scanner.nextLine().trim();
         System.out.print("Enter answer: ");
         String securityAnswer = scanner.nextLine().trim();
-          
-       
         String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer, phoneNumber);
-    
         switch (result) {
             case "SUCCESS":
                 System.out.println("Registration successful! You can now log in.");
@@ -617,8 +648,179 @@ public class Menu {
     }
 
     private static void exit() {
+        ActivityLogger.task("Application", "exiting");
         System.out.println("Exiting VSAS. Goodbye!");
         running = false;
         scanner.close(); 
+    }
+
+    private static void previewScroll(Scroll selected) {
+        System.out.println("\n--- Previewing Scroll ---");
+        System.out.println("Name: " + selected.getScrollName());
+        System.out.println("Uploader: " + selected.getUploaderId());
+        System.out.println("Upload Date: " + selected.getUploadDate());
+        System.out.println("Downloads: " + selected.getDownloadCount());
+        System.out.println("\n[Guests cannot download this scroll.]");
+    }
+
+    private static void handleSpectatorMode(SpectatorMode spectator) {
+        while (true) {
+            System.out.println("\n--- Spectator Mode ---");
+            System.out.println("1. View as GENERAL user");
+            System.out.println("2. View as GUEST user");
+            System.out.println("3. Back to previous menu");
+            System.out.print("Select: ");
+            String choice = scanner.nextLine().trim();
+            switch (choice) {
+                case "1":
+                    spectator.enter(SpectatorMode.As.GENERAL);
+                    System.out.println("Now spectating as GENERAL user.");
+                    showUserMenu(spectator.actualUser());
+                    spectator.exit();
+                    return;
+                case "2":
+                    spectator.enter(SpectatorMode.As.GUEST);
+                    System.out.println("Now spectating as GUEST user.");
+                    Guest guestMode = new Guest();
+                    guestMode.startSession(scanner);
+                    spectator.exit();
+                    return;
+                case "3":
+                    spectator.exit();
+                    System.out.println("Returning to admin options...");
+                    return;
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
+        }
+    }
+
+    private static void handleUpdateProfile(User me) {
+        while (true) {
+            System.out.println("\n--- Update Profile ---");
+            System.out.println("Current Name: " + (me.getFullName() != null && !me.getFullName().isEmpty() ? me.getFullName() : "N/A"));
+            System.out.println("Current Phone: " + (me.getPhoneNumber() != null && !me.getPhoneNumber().isEmpty() ? me.getPhoneNumber() : "N/A"));
+            System.out.println("Current Email: " + me.getEmail());
+            System.out.println("\n1. Edit full name");
+            System.out.println("2. Edit phone");
+            System.out.println("3. Change password");
+            System.out.println("4. Change email"); 
+            System.out.println("5. Back"); 
+            System.out.print("Select: ");
+            String c = scanner.nextLine().trim();
+            switch (c) {
+                case "1":
+                    editNameFlow(me);
+                    break;
+                case "2":
+                    editPhoneFlow(me);
+                    break;
+                case "3":
+                    changePasswordFlow(me);
+                    break;
+                case "4":
+                    changeEmailFlow(me);
+                    break;
+                case "5":
+                    return;
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
+        }
+    }
+
+    private static void editNameFlow(User me) {
+        System.out.print("New full name (blank=cancel): ");
+        String name = scanner.nextLine().trim();
+        if (name.isEmpty()) {
+            System.out.println("Edit cancelled.");
+            return;
+        }
+        boolean ok = userService.updateFullName(me.getUsername(), name);
+        if (ok) {
+            me.setFullName(name);
+            System.out.println("[OK] Name updated.");
+        } else {
+            System.out.println("[ERROR] Could not update name (User not found).");
+        }
+    }
+    
+    private static void editPhoneFlow(User me) {
+        System.out.print("New phone (blank=cancel): ");
+        String phone = scanner.nextLine().trim();
+        if (phone.isEmpty()) {
+            System.out.println("Edit cancelled.");
+            return;
+        }
+        String result = userService.updatePhoneNumber(me.getUsername(), phone);
+        switch (result) {
+            case "SUCCESS":
+                me.setPhoneNumber(phone);
+                System.out.println("[OK] Phone updated.");
+                break;
+            default:
+                System.out.println("[ERROR] Could not update phone (User not found).");
+        }
+    }
+    
+    private static void changePasswordFlow(User me) {
+        System.out.print("Old password: ");
+        String oldPwd = scanner.nextLine();
+        System.out.print("New password (8 alphanumeric): ");
+        String newPwd = scanner.nextLine().trim();
+        String result = userService.changePassword(me.getUsername(), oldPwd, newPwd);
+        switch (result) {
+            case "SUCCESS":
+                System.out.println("[OK] Password changed successfully.");
+                break;
+            case "ERROR_OLD_PASSWORD_INCORRECT":
+                System.out.println("[ERROR] Old password incorrect.");
+                break;
+            case "ERROR_PASSWORD_INVALID":
+                System.out.println("[ERROR] New password must be exactly 8 alphanumeric characters.");
+                break;
+            default:
+                System.out.println("[ERROR] Could not change password (User not found).");
+        }
+    }
+    
+    private static void changeEmailFlow(User me) {
+        System.out.print("Enter new email address: ");
+        String newEmail = scanner.nextLine().trim();
+
+        if (newEmail.equalsIgnoreCase(me.getEmail())) {
+            System.out.println("This is already your current email address.");
+            return;
+        }
+        if (!newEmail.contains("@")) {
+            System.out.println("Invalid email format.");
+            return;
+        }
+
+        String expectedCode = userService.requestEmailChange(newEmail);
+
+        if ("ERROR_EMAIL_EXISTS".equals(expectedCode)) {
+            System.out.println("[ERROR] This email address is already in use by another account.");
+            return;
+        }
+        if ("ERROR_EMAIL_SEND".equals(expectedCode)) {
+            System.out.println("[ERROR] Failed to send verification email. Please try again later.");
+            return;
+        }
+
+        System.out.print("Enter the 6-digit code sent to " + newEmail + ": ");
+        String inputCode = scanner.nextLine().trim();
+
+        if (inputCode.equals(expectedCode)) {
+            boolean success = userService.completeEmailChange(me.getUsername(), newEmail);
+            if (success) {
+                System.out.println("[OK] Email address updated successfully.");
+                me.setEmail(newEmail); 
+            } else {
+                System.out.println("[ERROR] Failed to finalize email change (User not found).");
+            }
+        } else {
+            System.out.println("Incorrect code. Email change cancelled.");
+        }
     }
 }

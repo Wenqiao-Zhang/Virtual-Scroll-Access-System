@@ -2,6 +2,7 @@ package usermanagement;
 
 import java.util.UUID;
 import java.util.Scanner; 
+import loghistory.ActivityLogger;
 
 public final class Guest {
     private final String guestId = "G-" + UUID.randomUUID(); 
@@ -13,6 +14,7 @@ public final class Guest {
     }
 
     public void startSession(Scanner scanner) {
+        ActivityLogger.task(this.guestId, "started guest session");
         boolean loop = true;
         while (loop) {
             System.out.println("\n------------------------------------");
@@ -28,9 +30,11 @@ public final class Guest {
             switch (choice) {
                 case "1":
                     System.out.println("Viewing scrolls...");
-                    Menu.handleViewScrolls(false);
+                    Menu.handleViewScrolls(null, true);
+                    ActivityLogger.task(this.guestId, "viewed scrolls");
                     break;
                 case "0":
+                    ActivityLogger.task(this.guestId, "exited guest mode");
                     loop = false; 
                     System.out.println("Exiting guest mode.");
                     break;

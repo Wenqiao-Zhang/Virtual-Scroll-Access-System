@@ -1,5 +1,7 @@
 package usermanagement;
 
+import loghistory.ActivityLogger;
+
 public final class SpectatorMode {
 
     public static boolean ALLOW_SPECTATOR_WRITES = false;
@@ -41,11 +43,13 @@ public final class SpectatorMode {
         if (as == null) throw new IllegalArgumentException("Spectate target cannot be null.");
         this.as = as;
         this.on = true;
+        ActivityLogger.task(actualUser.getUsername(), "entered spectator mode as", as.name());
     }
 
     public void exit() {
         this.as = null;
         this.on = false;
+        ActivityLogger.task(actualUser.getUsername(), "exited spectator mode");
     }
 
     public boolean canSeeAdminPanel() {
