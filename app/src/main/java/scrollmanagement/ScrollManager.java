@@ -9,6 +9,8 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.*;
 
+import loghistory.ActivityLogger;
+
 /**
  * Manages all digital scrolls in the Virtual Scroll Access System (VSAS).
  * Handles adding, updating, deleting, viewing, searching, and downloading scrolls.
@@ -105,6 +107,7 @@ public class ScrollManager {
         Scroll scroll = new Scroll(name, uploaderId, binaryFile);
         scrolls.add(scroll);
         saveScrolls();
+        ActivityLogger.task(uploaderId, "uploaded scroll", name);
     }
 
     public List<Scroll> getScrollsByUploader(String uploaderId) {
@@ -118,8 +121,10 @@ public class ScrollManager {
     public boolean updateScrollName(String scrollId, String newName, String uploaderId) {
         for (Scroll s : scrolls) {
             if (s.getScrollId().equals(scrollId) && s.getUploaderId().equals(uploaderId)) {
+                String oldName = s.getScrollName(); 
                 s.setScrollName(newName);
                 saveScrolls();
+                ActivityLogger.task(uploaderId, "renamed scroll", "'" + oldName + "' to '" + newName + "'");
                 return true;
             }
         }
@@ -132,8 +137,10 @@ public class ScrollManager {
         while (iterator.hasNext()) {
             Scroll s = iterator.next();
             if (s.getScrollId().equals(scrollId) && s.getUploaderId().equals(uploaderId)) {
+                String removedName = s.getScrollName(); 
                 iterator.remove();
                 saveScrolls();
+                ActivityLogger.task(uploaderId, "removed scroll", removedName);
                 return true;
             }
         }
@@ -144,34 +151,34 @@ public class ScrollManager {
     public List<Scroll> searchScrolls(
         String keyword, String uploaderId, String scrollId,
         String name, LocalDateTime fromDate, LocalDateTime toDate) {
-    keyword = keyword != null ? keyword.toLowerCase() : "";
-    List<Scroll> result = new ArrayList<>();
+            keyword = keyword != null ? keyword.toLowerCase() : "";
+            List<Scroll> result = new ArrayList<>();
 
-    for (Scroll s : scrolls) {
-        boolean match = true;
+            for (Scroll s : scrolls) {
+                boolean match = true;
 
-        if (!keyword.isEmpty()) {
-            String combined = (s.getScrollName() + s.getScrollId() + s.getUploaderId()).toLowerCase();
-            if (!combined.contains(keyword)) match = false;
-        }
+                if (!keyword.isEmpty()) {
+                    String combined = (s.getScrollName() + s.getScrollId() + s.getUploaderId()).toLowerCase();
+                    if (!combined.contains(keyword)) match = false;
+                }
 
-        if (uploaderId != null && !uploaderId.isEmpty() &&
-                !s.getUploaderId().equalsIgnoreCase(uploaderId)) match = false;
+                if (uploaderId != null && !uploaderId.isEmpty() &&
+                        !s.getUploaderId().equalsIgnoreCase(uploaderId)) match = false;
 
-        if (scrollId != null && !scrollId.isEmpty() &&
-                !s.getScrollId().equalsIgnoreCase(scrollId)) match = false;
+                if (scrollId != null && !scrollId.isEmpty() &&
+                        !s.getScrollId().equalsIgnoreCase(scrollId)) match = false;
 
-        if (name != null && !name.isEmpty() &&
-                !s.getScrollName().toLowerCase().contains(name.toLowerCase())) match = false;
+                if (name != null && !name.isEmpty() &&
+                        !s.getScrollName().toLowerCase().contains(name.toLowerCase())) match = false;
 
-        if (fromDate != null && s.getUploadDate().isBefore(fromDate)) match = false;
-        if (toDate != null && s.getUploadDate().isAfter(toDate)) match = false;
+                if (fromDate != null && s.getUploadDate().isBefore(fromDate)) match = false;
+                if (toDate != null && s.getUploadDate().isAfter(toDate)) match = false;
 
-        if (match) result.add(s);
+                if (match) result.add(s);
+            }
+
+            return result;
     }
-
-    return result;
-}
 
 
     public boolean downloadScroll(String scrollId) {
