@@ -1,5 +1,10 @@
 package usermanagement;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +35,7 @@ public final class Admin {
             System.out.println("3. Delete user");
             System.out.println("4. Promote user to ADMIN");
             System.out.println("5. View stats");
+            System.out.println("6. Download Task Log");
             System.out.println("0. Back");
             System.out.print("Select an option: ");
 
@@ -40,11 +46,43 @@ public final class Admin {
                 case "3": deleteUser(userService, scanner); break;
                 case "4": promoteUser(userService, scanner); break;
                 case "5": viewStats(scrollManager); break;
+                case "6": downloadTaskLog(scanner); break;
                 case "0": running = false; break;
                 default: System.out.println("Invalid option.");
             }
         }
     }
+
+    private static void downloadTaskLog(Scanner scanner) {
+        Path sourcePath = Paths.get("task_log.txt");
+        if (!Files.exists(sourcePath)) {
+            System.out.println("[Fail] Log file not found at: " + sourcePath.toAbsolutePath());
+            return;
+        }
+        String userHome = System.getProperty("user.home");
+        Path baseDir = Paths.get(userHome, "Desktop");
+        if (!Files.exists(baseDir) || !Files.isDirectory(baseDir)) {
+            System.out.println("'Desktop' directory not found. Using user's home directory as base.");
+            baseDir = Paths.get(userHome);
+        }
+        Path destinationLogDir = baseDir.resolve("log");
+        try {
+            Files.createDirectories(destinationLogDir);
+        } catch (IOException e) {
+            System.out.println("[Fail] Could not create target directory at: " + destinationLogDir);
+            System.out.println("Error: " + e.getMessage());
+            return;
+        }
+        Path destPath = destinationLogDir.resolve("task_log_downloaded.txt");
+        try {
+            Files.copy(sourcePath, destPath, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("[SUCCESS] Log file successfully copied to: " + destPath.toAbsolutePath());
+            ActivityLogger.task(currentAdminName, "downloaded task log", destPath.toString());
+        } catch (IOException e) {
+            System.out.println("[Fail] Error while copying file: " + e.getMessage());
+        }
+    }
+
 
     private static void viewAllUsers(UserService userService) {
         ActivityLogger.task(currentAdminName, "viewed all users");
@@ -62,21 +100,21 @@ public final class Admin {
 
     private static void addUser(UserService userService, Scanner scanner) {
         System.out.println("\n--- Add New User ---");
-        
+
         String email;
         while (true) {
             System.out.print("Email: ");
             String input = scanner.nextLine().trim();
         
             if (!input.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-                System.out.println("[Error] Invalid email format.");
+                System.out.println("Invalid email format.");
                 continue;
             }
         
             boolean exists = userService.getAllUsers().stream()
                 .anyMatch(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(input));
             if (exists) {
-                System.out.println("[Error] This email already exists.");
+                System.out.println("This email already exists.");
                 continue;
             }
         
@@ -84,21 +122,18 @@ public final class Admin {
             break;
         }
         
-        String result;
+        String realCode;
         try {
-            result = userService.sendEmailVerificationCode(email);
+            realCode = userService.sendEmailVerificationCode(email);
         } catch (RuntimeException ex) {
             System.out.println("[Fail] Could not send verification email.");
-            return;
-        }
-        if (!"SUCCESS".equals(result)) {
-            System.out.println("[Fail] " + result);
             return;
         }
         
         System.out.print("Enter the 6-digit code: ");
         String codeInput = scanner.nextLine().trim();
-        if (!userService.verifyEmailCode(email, codeInput)) {
+        
+        if (!userService.verifyEmailCode(email, codeInput)) {   
             System.out.println("[Fail] Wrong verification code.");
             return;
         }
@@ -265,3 +300,4 @@ public final class Admin {
         }
     }
 }
+
