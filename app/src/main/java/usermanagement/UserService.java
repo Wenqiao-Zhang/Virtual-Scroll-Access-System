@@ -81,7 +81,7 @@ public class UserService {
             throw new RuntimeException("Failed to send email: " + e.getMessage());
         }
         pendingVerificationCodes.put(recipientEmail.toLowerCase(), code);
-        return "SUCCESS";
+        return code;
     }
 
     public boolean verifyEmailCode(String email, String enteredCode) {

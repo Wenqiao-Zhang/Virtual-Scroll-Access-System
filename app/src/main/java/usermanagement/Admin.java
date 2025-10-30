@@ -62,21 +62,21 @@ public final class Admin {
 
     private static void addUser(UserService userService, Scanner scanner) {
         System.out.println("\n--- Add New User ---");
-        
+
         String email;
         while (true) {
             System.out.print("Email: ");
             String input = scanner.nextLine().trim();
         
             if (!input.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
-                System.out.println("[Error] Invalid email format.");
+                System.out.println("Invalid email format.");
                 continue;
             }
         
             boolean exists = userService.getAllUsers().stream()
                 .anyMatch(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(input));
             if (exists) {
-                System.out.println("[Error] This email already exists.");
+                System.out.println("This email already exists.");
                 continue;
             }
         
@@ -84,21 +84,18 @@ public final class Admin {
             break;
         }
         
-        String result;
+        String realCode;
         try {
-            result = userService.sendEmailVerificationCode(email);
+            realCode = userService.sendEmailVerificationCode(email);
         } catch (RuntimeException ex) {
             System.out.println("[Fail] Could not send verification email.");
-            return;
-        }
-        if (!"SUCCESS".equals(result)) {
-            System.out.println("[Fail] " + result);
             return;
         }
         
         System.out.print("Enter the 6-digit code: ");
         String codeInput = scanner.nextLine().trim();
-        if (!userService.verifyEmailCode(email, codeInput)) {
+        
+        if (!userService.verifyEmailCode(email, codeInput)) {   
             System.out.println("[Fail] Wrong verification code.");
             return;
         }
@@ -265,3 +262,4 @@ public final class Admin {
         }
     }
 }
+
