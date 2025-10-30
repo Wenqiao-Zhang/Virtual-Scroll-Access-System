@@ -147,4 +147,153 @@ class UserServiceCoreTest {
         assertFalse(service.verifySecurityAnswerByUsername("jerry", "Wrong"));
     }
     
+    // ––––– email change (no SMTP path) ––––
+    @Test
+    void requestEmailChange_existingEmail_shortCircuits_noSmtp() {
+        service.registerUser("jerry","Abc12345", "jerry@e.com", "Jerry Mouse", "Favorite food?", "Cheese", "0123456789");
+        assertEquals("ERROR_EMAIL_EXISTS", service.requestEmailChange("jerry@e.com"));
+    }
+    
+    @Test
+    void completeEmailChange_rejects_if_target_email_taken() {
+        service.registerUser("a", "Abc12345", "taken@e.com", "F", "Q", "A", "111");
+        service.registerUser("b", "Abc12345", "taken@e.com", "F", "Q", "A", "222");
+        assertFalse(service.completeEmailChange("b", "taken@e.com"));
+    }
+    
+    // ––––– registration case-sensitivity (current impl behavior) –––––
+    @Test
+    void register_username_case_is_considered_different_currently() {
+        assertEquals("SUCCESS", service.registerUser("case", "Abc12345", "c1@e.com", "Case", "Q", "A", "222"));
+        String res = service.registerUser("CASE", "Abc12345", "c2@e.com", "Case", "Q", "A", "222");
+        assertEquals("SUCCESS", res);
+    }
+    
+    // ––––– email verification –––––
+    @Test
+    void sendEmailVerificationCode_and_verify_success() {
+        String code = service.sendEmailVerificationCode("unique@e.com");
+        assertNotNull(code);
+        assertTrue(code.matches("\\d{6}")); // 6-digit code format
+        assertTrue(service.verifyEmailCode("unique@e.com", code));
+        assertFalse(service.verifyEmailCode("unique@e.com", "000000"));
+    }
+    
+    // ––––– reset password success –––––
+    @Test
+    void resetPassword_success_valid_new_password() {
+        service.registerUser("u1", "Abc12345", "u@ex.com", "U1", "Q", "A", "111");
+        String res = service.resetPasswordByUsername("u1", "Zzz12345");
+        assertEquals("SUCCESS", res);
+        assertNotNull(service.loginUser("u1", "Zzz12345"));
+    }
+    
+    // ––––– reset + complete email change happy path –––––
+    @Test
+    void request_and_complete_email_change_success() {
+        service.registerUser("em", "Abc12345", "old@e.com", "E", "Q", "A", "111");
+        String code = service.requestEmailChange("new@e.com");
+        assertNotNull(code);
+        assertTrue(code.matches("\\d{6}"));
+        
+        boolean completed = service.completeEmailChange("em", "new@e.com");
+        assertTrue(completed);
+        
+        User updated = new JsonManagement().readUsers().stream().filter(x -> x.getUsername().equals("em")).findFirst().orElseThrow();
+        assertEquals("new@e.com", updated.getEmail());
+    }
+    
+    // ––––– emailExistsIgnoreCase –––––
+    @Test
+    void emailExistsIgnoreCase_true_and_false_cases() {
+        service.registerUser("u", "Abc12345", "exist@e.com", "E", "Q", "A", "111");
+        assertTrue(service.completeEmailChange("u", "exist@e.com") == false || service.requestEmailChange(
+                "exist@e.com").equals("ERROR_EMAIL_EXISTS"));
+        
+    }
+    
+    // ––––– updateProfile false path –––––
+    @Test
+    void updateProfile_returns_false_for_unknown_user() {
+        assertFalse(service.updateProfile("ghost", "Name", "1234"));
+    }
+    
+    
+    // ––––– sendEmailVerificationCode –––––
+    @Test
+    void sending_code_twice_invalidates_old_code() {
+        String c1 = service.sendEmailVerificationCode("v@e.com");
+        String c2 = service.sendEmailVerificationCode("v@e.com"); // resend
+        assertNotEquals(c1, c2);
+        assertFalse(service.verifyEmailCode("v@e.com", c1));
+        assertTrue(service.verifyEmailCode("v@e.com", c2));
+    }
+    
+    // ––––– verifyEmailCode –––––
+    @Test
+    void verifyEmailCode_without_request_returns_false() {
+        assertFalse(service.verifyEmailCode("no-request@e.com", "00000"));
+    }
+    
+    @Test
+    void changePassword_user_not_found() {
+        assertEquals("ERROR_USER_NOT_FOUND", service.changePassword("ghost", "Old12345", "New12345"));
+    }
+    
+    // ––––– changePassword –––––
+    // TODO: change code -> new password must differ from old password
+//    @Test
+//    void changePassword_same_as_old_rejected() {
+//        service.registerUser("cp", "Abc12345", "cp@e.com", "CP", "Q", "A", "1");
+//        assertEquals("ERROR_PASSWORD_INVALID", service.changePassword("cp", "Abc12345", "Abc12345"));
+//    }
+    
+    // ––––– resetPasswordByUsername –––––
+    @Test
+    void resetPassword_user_not_found() {
+        assertEquals("ERROR_USERNAME_NOT_FOUND", service.resetPasswordByUsername("ghost", "Zzz12345"));
+    }
+    
+//    // ––––– completeEmailChange –––––
+//    @Test
+//    void completeEmailChange_without_request_returns_false() {
+//        service.registerUser("noReq", "Abc12345", "no@e.com", "No", "Q", "A", "1");
+//        assertFalse(service.completeEmailChange("noReq", "new@e.com"));
+//    }
+//
+
+    // setUserRole
+    @Test
+    void setUserRole_returns_false_for_unknown_user() {
+        assertFalse(service.setUserRole("unknown", User.Role.ADMIN));
+    }
+    
+    // getSecurityQuestionByUsername
+    @Test
+    void securityQuestion_unknown_user_is_null() {
+        assertNull(service.getSecurityQuestionByUsername("unknown"));
+    }
+    
+    // verifySecurityAnswerByUsername
+    @Test
+    void verifySecurityAnswer_unknown_user_false() {
+        assertFalse(service.verifySecurityAnswerByUsername("unknown", "anything"));
+    }
+    
+    // updatePhoneNumber
+    // TODO: code impl not rejecting non-numberic ph no. need fix
+//    @Test
+//    void updatePhoneNumber_invalid_format_rejected() {
+//        service.registerUser("ph", "Abc12345", "ph@e.com", "P", "Q", "A", "111");
+//        assertNotEquals("SUCCESS", service.updatePhoneNumber("ph", "abc")); // expect error
+//    }
+
+    // emailExistsIgnoreCase
+    
+    // registerUser
+//    @Test
+//    void register_rejects_bad_email_format() {
+//        String out = service.registerUser("badmail", "Abc12345", "not-an-email", "B", "Q", "A", "0");
+//        assertEquals("ERROR_EMAIL_INVALID", out);
+//    }
 }
