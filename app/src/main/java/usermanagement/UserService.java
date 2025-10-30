@@ -2,7 +2,11 @@ package usermanagement;
 
 import org.mindrot.jbcrypt.BCrypt;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+
+
+import loghistory.ActivityLogger;
 
 enum RegistrationResult {
     SUCCESS,
@@ -14,23 +18,29 @@ enum RegistrationResult {
 
 public class UserService {
     private final JsonManagement persistenceManager = new JsonManagement();
+    private final Map<String, String> pendingVerificationCodes = new java.util.HashMap<>();
 
     public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer, String phoneNumber) {
-    //public String registerUser(String username, String password, String email,String fullName) {
         List<User> users = persistenceManager.readUsers();
-
         if (password == null || password.length() != 8 || !password.matches("[A-Za-z0-9]{8}")) {
-            return "ERROR_PASSWORD_INVALID";
+            ActivityLogger.task(username, "register failed", "invalid password");
+        return "ERROR_PASSWORD_INVALID";
+    }
+    for (User u : users) {
+        if (Objects.equals(u.getUsername(), username)) {
+            ActivityLogger.task(username, "register failed", "username exists");
+            return "ERROR_USERNAME_EXISTS";
         }
-        for (User u : users) {
-            if (Objects.equals(u.getUsername(), username)) {
-                return "ERROR_USERNAME_EXISTS";
-            }
+        if (u.getEmail().equalsIgnoreCase(email)) {
+            ActivityLogger.task(username, "register failed", "email exists");
+            return "ERROR_EMAIL_EXISTS";
         }
+    }
         String hashedPassword = BCrypt.hashpw(password, BCrypt.gensalt(12));  
         User newUser = new User(username, email, fullName, hashedPassword, phoneNumber, securityQuestion,securityAnswer);     
         users.add(newUser);
         persistenceManager.writeUsers(users);
+        ActivityLogger.task(username, "registered successfully");
         return "SUCCESS";
     }
 
@@ -70,8 +80,14 @@ public class UserService {
         } catch (jakarta.mail.MessagingException e) {
             throw new RuntimeException("Failed to send email: " + e.getMessage());
         }
-        return code;
+        pendingVerificationCodes.put(recipientEmail.toLowerCase(), code);
+        return "SUCCESS";
     }
+
+    public boolean verifyEmailCode(String email, String enteredCode) {
+        String correctCode = pendingVerificationCodes.get(email.toLowerCase());
+        return correctCode != null && correctCode.equals(enteredCode);
+    }    
 
     public User loginUser(String username, String password) {
         List<User> users = persistenceManager.readUsers();
@@ -79,11 +95,13 @@ public class UserService {
         for (User user : users) {
             if (Objects.equals(user.getUsername(), username)) {
                 if (BCrypt.checkpw(password, user.getPasswordHash())) {
+                    ActivityLogger.task(username, "logged in successfully");
                     return user; 
                 }
                 break; 
             }
         }
+        ActivityLogger.task(username, "login failed", "user not found or password incorrect");
         return null; 
     }
 
@@ -116,14 +134,17 @@ public class UserService {
         for (User u : users) {
             if (u.getUsername().equalsIgnoreCase(username)) {
                 if (newPassword == null || !newPassword.matches("[A-Za-z0-9]{8}")) {
+                    ActivityLogger.task(username, "password reset failed", "invalid new password");
                     return "ERROR_PASSWORD_INVALID";
                 }
                 String hashed = org.mindrot.jbcrypt.BCrypt.hashpw(newPassword, org.mindrot.jbcrypt.BCrypt.gensalt(12));
                 u.setPasswordHash(hashed);
                 persistenceManager.writeUsers(users);
+                ActivityLogger.task(username, "password reset success");
                 return "SUCCESS";
             }
         }
+        ActivityLogger.task(username, "password reset failed", "user not found");
         return "ERROR_USERNAME_NOT_FOUND";
     }
 
@@ -131,6 +152,7 @@ public class UserService {
         List<User> users = persistenceManager.readUsers();
         boolean removed = users.removeIf(u -> u.getUsername().equalsIgnoreCase(username));
         if (removed) {
+            ActivityLogger.task(username, "was deleted");
             persistenceManager.writeUsers(users);
         }
         return removed;
@@ -147,5 +169,98 @@ public class UserService {
         }
         return false;
     }
+
+    public boolean updateProfile(String username, String newName, String newPhone) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equals(username)) {
+                boolean changed = false; 
+                if (newName != null && !newName.isBlank()) {
+                    u.setFullName(newName);
+                    changed = true; 
+                }
+                if (newPhone != null && !newPhone.isBlank()) {
+                    u.setPhoneNumber(newPhone);
+                    changed = true; 
+                }
+                if (changed) { 
+                    persistenceManager.writeUsers(users); 
+                    ActivityLogger.task(username, "profile updated");
+                }
+                return true; 
+            }
+        }
+        return false;
+    }
     
+    public String changePassword(String username, String oldPwd, String newPwd) {
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(username)) {
+                if (!BCrypt.checkpw(oldPwd, u.getPasswordHash())) {
+                    ActivityLogger.task(username, "password change failed", "old password incorrect");
+                    return "ERROR_OLD_PASSWORD_INCORRECT";
+                }
+                if (newPwd == null || !newPwd.matches("[A-Za-z0-9]{8}")) {
+                    ActivityLogger.task(username, "password change failed", "invalid new password");
+                    return "ERROR_PASSWORD_INVALID";
+                }
+                u.setPasswordHash(BCrypt.hashpw(newPwd, BCrypt.gensalt(12)));
+                persistenceManager.writeUsers(users);
+                ActivityLogger.task(username, "password changed successfully");
+                return "SUCCESS";
+            }
+        }
+        return "ERROR_USER_NOT_FOUND";
+    }
+
+    public boolean completeEmailChange(String username, String newEmail) {
+        if (username == null || newEmail == null) return false;
+        if (emailExistsIgnoreCase(newEmail)) {
+            return false;
+        }
+    
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getUsername() != null && u.getUsername().equalsIgnoreCase(username)) {
+                u.setEmail(newEmail);             
+                persistenceManager.writeUsers(users);
+                ActivityLogger.task(username, "email changed to", newEmail);
+                return true;
+            }
+        }
+        return false; 
+    }
+
+    private boolean emailExistsIgnoreCase(String email) {
+        if (email == null) return false;
+        List<User> users = persistenceManager.readUsers();
+        for (User u : users) {
+            if (u.getEmail() != null && u.getEmail().equalsIgnoreCase(email)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public String requestEmailChange(String newEmail) {
+        if (emailExistsIgnoreCase(newEmail)) {
+            return "ERROR_EMAIL_EXISTS";
+        }
+        try {
+            return sendEmailVerificationCode(newEmail);
+        } catch (RuntimeException e) {
+
+            return "ERROR_EMAIL_SEND";
+        }
+    }
+
+    public boolean updateFullName(String username, String newName) {
+        return updateProfile(username, newName, null); 
+    }
+
+    public String updatePhoneNumber(String username, String newPhone) {
+        boolean ok = updateProfile(username, null, newPhone); 
+        return ok ? "SUCCESS" : "ERROR_USER_NOT_FOUND";
+    }
 }

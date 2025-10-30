@@ -5,16 +5,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
+import loghistory.ActivityLogger;
 import scrollmanagement.Scroll;
 import scrollmanagement.ScrollManager;
 
 public final class Admin {
+
+    private static String currentAdminName = "UNKNOWN_ADMIN";
 
     public static void showAdminPanel(SpectatorMode spectator, UserService userService, scrollmanagement.ScrollManager scrollManager, Scanner scanner) {
         if (spectator == null || !spectator.canSeeAdminPanel()) {
             System.out.println("[Denied] Only admin (normal view) can access admin panel.");
             return;
         }
+
+        currentAdminName = spectator.actualUser().getUsername();
+        ActivityLogger.task(currentAdminName, "entered Admin Panel");
 
         boolean running = true;
         while (running) {
@@ -41,33 +47,123 @@ public final class Admin {
     }
 
     private static void viewAllUsers(UserService userService) {
+        ActivityLogger.task(currentAdminName, "viewed all users");
         List<User> users = userService.getAllUsers();
         System.out.println("\n--- All Registered Users ---");
-        System.out.println("\n- NAME         | ROLE       | EMAIL                      | PHONE  ");
+
+        final String fmt = "- %-12s | %-10s | %-30s | %-12s%n";
+        System.out.printf(fmt, "NAME", "ROLE", "EMAIL", "PHONE");
+        
         for (User u : users) {
-            System.out.printf("- %-12s | %-10s | %-25s | %-12s\n",
-                    u.getUsername(), u.getRole(), u.getEmail(), u.getPhoneNumber());
+            System.out.printf(fmt,u.getUsername(),u.getRole(),
+                    u.getEmail(),u.getPhoneNumber());
         }
     }
 
     private static void addUser(UserService userService, Scanner scanner) {
         System.out.println("\n--- Add New User ---");
-        System.out.print("Username: ");
-        String username = scanner.nextLine().trim();
-        System.out.print("Password (8 alphanumeric): ");
-        String password = scanner.nextLine().trim();
+    
         System.out.print("Email: ");
         String email = scanner.nextLine().trim();
-        System.out.print("Full name: ");
-        String fullName = scanner.nextLine().trim();
-        System.out.print("Phone: ");
-        String phone = scanner.nextLine().trim();
-        System.out.print("Security question: ");
-        String secQ = scanner.nextLine().trim();
-        System.out.print("Answer: ");
-        String secA = scanner.nextLine().trim();
+    
+        String result = userService.sendEmailVerificationCode(email);
+        if (!"SUCCESS".equals(result)) {
+            System.out.println("[Fail] " + result);
+            return;
+        }
         
-        System.out.print("Role (ADMIN/GENERAL): ");
+        System.out.print("Enter the 6-digit code: ");
+        String codeInput = scanner.nextLine().trim();
+        
+        if (!userService.verifyEmailCode(email, codeInput)) {
+            System.out.println("[Fail] Wrong verification code.");
+            return;
+        }        
+    
+        
+        String username;
+        while (true) {
+            System.out.print("Username: ");
+            username = scanner.nextLine().trim();
+        
+            if (username.isEmpty()) {
+                System.out.println("Username cannot be empty.");
+                continue;
+            }
+        
+            boolean exists = false;
+            for (User u : userService.getAllUsers()) {
+                if (u.getUsername().equalsIgnoreCase(username)) {
+                    exists = true;
+                    break;
+                }
+            }
+        
+            if (exists) {
+                System.out.println("Username already exists.");
+                continue;
+            }
+            break;
+        }
+        
+        
+        String password;
+        while (true) {
+            System.out.print("Password (8 alphanumeric): ");
+            password = scanner.nextLine().trim();
+            if (!password.matches("[A-Za-z0-9]{8}")) {
+                System.out.println("Password must be EXACTLY 8 letters/numbers, no symbols.");
+                continue;
+            }
+            break;
+        }
+        
+        String fullName;
+        while (true) {
+            System.out.print("Full name: ");
+            fullName = scanner.nextLine().trim();
+            if (fullName.isEmpty()) {
+                System.out.println("Full name cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        String phone;
+        while (true) {
+            System.out.print("Phone: ");
+            phone = scanner.nextLine().trim();
+            if (!phone.matches("\\d{8,15}")) {
+                System.out.println("Phone must be digits only (8–15 digits).");
+                continue;
+            }
+            break;
+        }
+        
+        String secQ;
+        while (true) {
+            System.out.print("Security question: ");
+            secQ = scanner.nextLine().trim();
+            if (secQ.isEmpty()) {
+                System.out.println("Security question cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        String secA;
+        while (true) {
+            System.out.print("Answer: ");
+            secA = scanner.nextLine().trim();
+            if (secA.isEmpty()) {
+                System.out.println("Security answer cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        
+        System.out.print("Role (ADMIN/GENERAL, default: GENERAL): ");
         String roleStr = scanner.nextLine().trim().toUpperCase();
         User.Role role = "ADMIN".equals(roleStr) ? User.Role.ADMIN : User.Role.GENERAL;
 
@@ -82,6 +178,8 @@ public final class Admin {
         }
 
         System.out.println("[SUCCESS] User created with role: " + role);
+
+        ActivityLogger.task(currentAdminName, "created user", username + " (role: " + role.name() + ")");
     }
 
     private static void deleteUser(UserService userService, Scanner scanner) {
@@ -89,6 +187,10 @@ public final class Admin {
         String username = scanner.nextLine().trim();
         boolean success = userService.deleteUser(username);
         System.out.println(success ? "[SUCCESS] User deleted." : "[Fail] User not found.");
+
+        if (success) {
+            ActivityLogger.task(currentAdminName, "deleted user", username);
+        }
     }
 
     private static void promoteUser(UserService userService, Scanner scanner) {
@@ -96,19 +198,21 @@ public final class Admin {
         String username = scanner.nextLine().trim();
         boolean success = userService.setUserRole(username, User.Role.ADMIN);
         System.out.println(success ? "[SUCCESS] Promoted to ADMIN." : "[Fail] User not found.");
+
+        if (success) {
+            ActivityLogger.task(currentAdminName, "promoted user", username + " to ADMIN");
+        }
     }
 
     private static void viewStats(ScrollManager scrollManager) {
+        ActivityLogger.task(currentAdminName, "viewed stats");
         List<Scroll> allScrolls = scrollManager.getAllScrolls();
         int totalScrolls = allScrolls.size();
         int totalDownloads = 0;
-        
         Map<String, Integer> uploadsByUser = new HashMap<>();
         Map<String, Integer> downloadsByUser = new HashMap<>(); 
-
         for (Scroll s : allScrolls) {
             totalDownloads += s.getDownloadCount();
-            
             String uploader = s.getUploaderId();
             uploadsByUser.put(uploader, uploadsByUser.getOrDefault(uploader, 0) + 1);
             downloadsByUser.put(uploader, downloadsByUser.getOrDefault(uploader, 0) + s.getDownloadCount());
@@ -117,7 +221,6 @@ public final class Admin {
         System.out.println("\n--- VSAS Statistics ---");
         System.out.println("Total Scrolls Registered: " + totalScrolls);
         System.out.println("Total Downloads (All Time): " + totalDownloads);
-
         System.out.println("\n--- Uploads by User ---");
         if (uploadsByUser.isEmpty()) {
             System.out.println("No uploads yet.");
@@ -128,7 +231,6 @@ public final class Admin {
                         System.out.printf("- %-15s: %d scrolls uploaded%n", entry.getKey(), entry.getValue())
                     );
         }
-
         System.out.println("\n--- Downloads by Uploader (Whose scrolls are popular) ---");
         if (downloadsByUser.isEmpty()) {
             System.out.println("No downloads yet.");
@@ -141,3 +243,4 @@ public final class Admin {
         }
     }
 }
+
