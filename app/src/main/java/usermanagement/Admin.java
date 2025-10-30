@@ -62,43 +62,130 @@ public final class Admin {
 
     private static void addUser(UserService userService, Scanner scanner) {
         System.out.println("\n--- Add New User ---");
-    
-        System.out.print("Email: ");
-        String email = scanner.nextLine().trim();
-    
-        String codeSent = userService.sendEmailVerificationCode(email);
-        if ("ERROR_EMAIL_EXISTS".equals(codeSent)) {
-            System.out.println("[Fail] This email already exists.");
+        
+        String email;
+        while (true) {
+            System.out.print("Email: ");
+            String input = scanner.nextLine().trim();
+        
+            if (!input.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                System.out.println("[Error] Invalid email format.");
+                continue;
+            }
+        
+            boolean exists = userService.getAllUsers().stream()
+                .anyMatch(u -> u.getEmail() != null && u.getEmail().equalsIgnoreCase(input));
+            if (exists) {
+                System.out.println("[Error] This email already exists.");
+                continue;
+            }
+        
+            email = input;
+            break;
+        }
+        
+        String result;
+        try {
+            result = userService.sendEmailVerificationCode(email);
+        } catch (RuntimeException ex) {
+            System.out.println("[Fail] Could not send verification email.");
             return;
         }
-        if ("ERROR_EMAIL_SEND".equals(codeSent) || "ERROR_SMTP_CONFIG".equals(codeSent)) {
-            System.out.println("[Fail] Failed to send verification email.");
+        if (!"SUCCESS".equals(result)) {
+            System.out.println("[Fail] " + result);
             return;
         }
-
+        
         System.out.print("Enter the 6-digit code: ");
         String codeInput = scanner.nextLine().trim();
-    
-        if (!codeInput.equals(codeSent)) {
+        if (!userService.verifyEmailCode(email, codeInput)) {
             System.out.println("[Fail] Wrong verification code.");
             return;
         }
-    
         
-        System.out.print("Username: ");
-        String username = scanner.nextLine().trim();
-        System.out.print("Password (8 alphanumeric): ");
-        String password = scanner.nextLine().trim();
-        System.out.print("Full name: ");
-        String fullName = scanner.nextLine().trim();
-        System.out.print("Phone: ");
-        String phone = scanner.nextLine().trim();
-        System.out.print("Security question: ");
-        String secQ = scanner.nextLine().trim();
-        System.out.print("Answer: ");
-        String secA = scanner.nextLine().trim();
+        String username;
+        while (true) {
+            System.out.print("Username: ");
+            username = scanner.nextLine().trim();
         
-        System.out.print("Role (ADMIN/GENERAL): ");
+            if (username.isEmpty()) {
+                System.out.println("Username cannot be empty.");
+                continue;
+            }
+        
+            boolean exists = false;
+            for (User u : userService.getAllUsers()) {
+                if (u.getUsername().equalsIgnoreCase(username)) {
+                    exists = true;
+                    break;
+                }
+            }
+        
+            if (exists) {
+                System.out.println("Username already exists.");
+                continue;
+            }
+            break;
+        }
+        
+        
+        String password;
+        while (true) {
+            System.out.print("Password (8 alphanumeric): ");
+            password = scanner.nextLine().trim();
+            if (!password.matches("[A-Za-z0-9]{8}")) {
+                System.out.println("Password must be EXACTLY 8 letters/numbers, no symbols.");
+                continue;
+            }
+            break;
+        }
+        
+        String fullName;
+        while (true) {
+            System.out.print("Full name: ");
+            fullName = scanner.nextLine().trim();
+            if (fullName.isEmpty()) {
+                System.out.println("Full name cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        String phone;
+        while (true) {
+            System.out.print("Phone: ");
+            phone = scanner.nextLine().trim();
+            if (!phone.matches("\\d{8,15}")) {
+                System.out.println("Phone must be digits only (8–15 digits).");
+                continue;
+            }
+            break;
+        }
+        
+        String secQ;
+        while (true) {
+            System.out.print("Security question: ");
+            secQ = scanner.nextLine().trim();
+            if (secQ.isEmpty()) {
+                System.out.println("Security question cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        String secA;
+        while (true) {
+            System.out.print("Answer: ");
+            secA = scanner.nextLine().trim();
+            if (secA.isEmpty()) {
+                System.out.println("Security answer cannot be blank.");
+                continue;
+            }
+            break;
+        }
+        
+        
+        System.out.print("Role (ADMIN/GENERAL, default: GENERAL): ");
         String roleStr = scanner.nextLine().trim().toUpperCase();
         User.Role role = "ADMIN".equals(roleStr) ? User.Role.ADMIN : User.Role.GENERAL;
 
@@ -178,4 +265,3 @@ public final class Admin {
         }
     }
 }
-
