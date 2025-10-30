@@ -18,6 +18,7 @@ enum RegistrationResult {
 
 public class UserService {
     private final JsonManagement persistenceManager = new JsonManagement();
+    private final Map<String, String> pendingVerificationCodes = new java.util.HashMap<>();
 
     public String registerUser(String username, String password, String email,String fullName, String securityQuestion, String securityAnswer, String phoneNumber) {
         List<User> users = persistenceManager.readUsers();
@@ -79,8 +80,14 @@ public class UserService {
         } catch (jakarta.mail.MessagingException e) {
             throw new RuntimeException("Failed to send email: " + e.getMessage());
         }
-        return code;
+        pendingVerificationCodes.put(recipientEmail.toLowerCase(), code);
+        return "SUCCESS";
     }
+
+    public boolean verifyEmailCode(String email, String enteredCode) {
+        String correctCode = pendingVerificationCodes.get(email.toLowerCase());
+        return correctCode != null && correctCode.equals(enteredCode);
+    }    
 
     public User loginUser(String username, String password) {
         List<User> users = persistenceManager.readUsers();
