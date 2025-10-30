@@ -5,16 +5,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
+import loghistory.ActivityLogger;
 import scrollmanagement.Scroll;
 import scrollmanagement.ScrollManager;
 
 public final class Admin {
+
+    private static String currentAdminName = "UNKNOWN_ADMIN";
 
     public static void showAdminPanel(SpectatorMode spectator, UserService userService, scrollmanagement.ScrollManager scrollManager, Scanner scanner) {
         if (spectator == null || !spectator.canSeeAdminPanel()) {
             System.out.println("[Denied] Only admin (normal view) can access admin panel.");
             return;
         }
+
+        currentAdminName = spectator.actualUser().getUsername();
+        ActivityLogger.task(currentAdminName, "entered Admin Panel");
 
         boolean running = true;
         while (running) {
@@ -41,6 +47,7 @@ public final class Admin {
     }
 
     private static void viewAllUsers(UserService userService) {
+        ActivityLogger.task(currentAdminName, "viewed all users");
         List<User> users = userService.getAllUsers();
         System.out.println("\n--- All Registered Users ---");
 
@@ -106,6 +113,8 @@ public final class Admin {
         }
 
         System.out.println("[SUCCESS] User created with role: " + role);
+
+        ActivityLogger.task(currentAdminName, "created user", username + " (role: " + role.name() + ")");
     }
 
     private static void deleteUser(UserService userService, Scanner scanner) {
@@ -113,6 +122,10 @@ public final class Admin {
         String username = scanner.nextLine().trim();
         boolean success = userService.deleteUser(username);
         System.out.println(success ? "[SUCCESS] User deleted." : "[Fail] User not found.");
+
+        if (success) {
+            ActivityLogger.task(currentAdminName, "deleted user", username);
+        }
     }
 
     private static void promoteUser(UserService userService, Scanner scanner) {
@@ -120,19 +133,21 @@ public final class Admin {
         String username = scanner.nextLine().trim();
         boolean success = userService.setUserRole(username, User.Role.ADMIN);
         System.out.println(success ? "[SUCCESS] Promoted to ADMIN." : "[Fail] User not found.");
+
+        if (success) {
+            ActivityLogger.task(currentAdminName, "promoted user", username + " to ADMIN");
+        }
     }
 
     private static void viewStats(ScrollManager scrollManager) {
+        ActivityLogger.task(currentAdminName, "viewed stats");
         List<Scroll> allScrolls = scrollManager.getAllScrolls();
         int totalScrolls = allScrolls.size();
         int totalDownloads = 0;
-        
         Map<String, Integer> uploadsByUser = new HashMap<>();
         Map<String, Integer> downloadsByUser = new HashMap<>(); 
-
         for (Scroll s : allScrolls) {
             totalDownloads += s.getDownloadCount();
-            
             String uploader = s.getUploaderId();
             uploadsByUser.put(uploader, uploadsByUser.getOrDefault(uploader, 0) + 1);
             downloadsByUser.put(uploader, downloadsByUser.getOrDefault(uploader, 0) + s.getDownloadCount());
@@ -141,7 +156,6 @@ public final class Admin {
         System.out.println("\n--- VSAS Statistics ---");
         System.out.println("Total Scrolls Registered: " + totalScrolls);
         System.out.println("Total Downloads (All Time): " + totalDownloads);
-
         System.out.println("\n--- Uploads by User ---");
         if (uploadsByUser.isEmpty()) {
             System.out.println("No uploads yet.");
@@ -152,7 +166,6 @@ public final class Admin {
                         System.out.printf("- %-15s: %d scrolls uploaded%n", entry.getKey(), entry.getValue())
                     );
         }
-
         System.out.println("\n--- Downloads by Uploader (Whose scrolls are popular) ---");
         if (downloadsByUser.isEmpty()) {
             System.out.println("No downloads yet.");
