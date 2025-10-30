@@ -1,5 +1,10 @@
 package usermanagement;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +35,7 @@ public final class Admin {
             System.out.println("3. Delete user");
             System.out.println("4. Promote user to ADMIN");
             System.out.println("5. View stats");
+            System.out.println("6. Download Task Log");
             System.out.println("0. Back");
             System.out.print("Select an option: ");
 
@@ -40,11 +46,43 @@ public final class Admin {
                 case "3": deleteUser(userService, scanner); break;
                 case "4": promoteUser(userService, scanner); break;
                 case "5": viewStats(scrollManager); break;
+                case "6": downloadTaskLog(scanner); break;
                 case "0": running = false; break;
                 default: System.out.println("Invalid option.");
             }
         }
     }
+
+    private static void downloadTaskLog(Scanner scanner) {
+        Path sourcePath = Paths.get("task_log.txt");
+        if (!Files.exists(sourcePath)) {
+            System.out.println("[Fail] Log file not found at: " + sourcePath.toAbsolutePath());
+            return;
+        }
+        String userHome = System.getProperty("user.home");
+        Path baseDir = Paths.get(userHome, "Desktop");
+        if (!Files.exists(baseDir) || !Files.isDirectory(baseDir)) {
+            System.out.println("'Desktop' directory not found. Using user's home directory as base.");
+            baseDir = Paths.get(userHome);
+        }
+        Path destinationLogDir = baseDir.resolve("log");
+        try {
+            Files.createDirectories(destinationLogDir);
+        } catch (IOException e) {
+            System.out.println("[Fail] Could not create target directory at: " + destinationLogDir);
+            System.out.println("Error: " + e.getMessage());
+            return;
+        }
+        Path destPath = destinationLogDir.resolve("task_log_downloaded.txt");
+        try {
+            Files.copy(sourcePath, destPath, StandardCopyOption.REPLACE_EXISTING);
+            System.out.println("[SUCCESS] Log file successfully copied to: " + destPath.toAbsolutePath());
+            ActivityLogger.task(currentAdminName, "downloaded task log", destPath.toString());
+        } catch (IOException e) {
+            System.out.println("[Fail] Error while copying file: " + e.getMessage());
+        }
+    }
+
 
     private static void viewAllUsers(UserService userService) {
         ActivityLogger.task(currentAdminName, "viewed all users");
