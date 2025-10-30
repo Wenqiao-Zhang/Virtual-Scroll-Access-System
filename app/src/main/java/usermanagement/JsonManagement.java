@@ -22,7 +22,7 @@ public class JsonManagement {
                 Files.writeString(USERS_PATH, "[]"); // init empty array
             }
             // Helpful one-time log to confirm the real file being used:
-            System.out.println("[VSAS] Users JSON at: " + USERS_PATH.toAbsolutePath());
+            // System.out.println("[VSAS] Users JSON at: " + USERS_PATH.toAbsolutePath());
         } catch (IOException e) {
             throw new RuntimeException("Failed to init data dir/files", e);
         }
