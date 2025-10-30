@@ -42,6 +42,12 @@ application {
 tasks.named('test') {
     // Use JUnit Platform for unit tests.
     useJUnitPlatform()
+    
+    workingDir = layout.buildDirectory.dir("test-run").get().asFile
+
+    doFirst {
+        workingDir.mkdirs()
+    }
 }
 
 tasks.named('run') {
@@ -51,7 +57,7 @@ tasks.named('run') {
 jacocoTestReport {
     dependsOn test
     reports {
-        xml.required = true;
+        xml.required = true
         html.required = true
     }
 }   

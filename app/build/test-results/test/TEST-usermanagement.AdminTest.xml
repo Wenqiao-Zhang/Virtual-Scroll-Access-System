@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="usermanagement.AdminTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2025-10-30T09:45:41.865Z" hostname="huis-mbp.shared.sydney.edu.au" time="0.015">
+  <properties/>
+  <testcase name="View all users should print without throwing errors" classname="usermanagement.AdminTest" time="0.014"/>
+  <testcase name="Admin panel denies access when spectator is null or unauthorized" classname="usermanagement.AdminTest" time="0.001"/>
+  <system-out><![CDATA[
+--- All Registered Users ---
+- NAME         | ROLE       | EMAIL                          | PHONE       
+- alice        | GENERAL    | alice@e.com                    | Q1          
+- bob          | GENERAL    | bob@e.com                      | Q2          
+- jerry        | GENERAL    | jerry@ex.com                   | 0123456789  
+[Denied] Only admin (normal view) can access admin panel.
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

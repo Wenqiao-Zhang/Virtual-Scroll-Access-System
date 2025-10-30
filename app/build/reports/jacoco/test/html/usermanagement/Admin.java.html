@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Admin.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">app</a> &gt; <a href="index.source.html" class="el_package">usermanagement</a> &gt; <span class="el_source">Admin.java</span></div><h1>Admin.java</h1><pre class="source lang-java linenums">package usermanagement;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Scanner;
+
+import loghistory.ActivityLogger;
+import scrollmanagement.Scroll;
+import scrollmanagement.ScrollManager;
+
+<span class="nc" id="L17">public final class Admin {</span>
+
+<span class="fc" id="L19">    private static String currentAdminName = &quot;UNKNOWN_ADMIN&quot;;</span>
+
+    public static void showAdminPanel(SpectatorMode spectator, UserService userService, scrollmanagement.ScrollManager scrollManager, Scanner scanner) {
+<span class="pc bpc" id="L22" title="3 of 4 branches missed.">        if (spectator == null || !spectator.canSeeAdminPanel()) {</span>
+<span class="fc" id="L23">            System.out.println(&quot;[Denied] Only admin (normal view) can access admin panel.&quot;);</span>
+<span class="fc" id="L24">            return;</span>
+        }
+
+<span class="nc" id="L27">        currentAdminName = spectator.actualUser().getUsername();</span>
+<span class="nc" id="L28">        ActivityLogger.task(currentAdminName, &quot;entered Admin Panel&quot;);</span>
+
+<span class="nc" id="L30">        boolean running = true;</span>
+<span class="nc bnc" id="L31" title="All 2 branches missed.">        while (running) {</span>
+<span class="nc" id="L32">            System.out.println(&quot;\n=== Admin Panel ===&quot;);</span>
+<span class="nc" id="L33">            System.out.println(&quot;1. View all users&quot;);</span>
+<span class="nc" id="L34">            System.out.println(&quot;2. Add new user&quot;);</span>
+<span class="nc" id="L35">            System.out.println(&quot;3. Delete user&quot;);</span>
+<span class="nc" id="L36">            System.out.println(&quot;4. Promote user to ADMIN&quot;);</span>
+<span class="nc" id="L37">            System.out.println(&quot;5. View stats&quot;);</span>
+<span class="nc" id="L38">            System.out.println(&quot;6. Download Task Log&quot;);</span>
+<span class="nc" id="L39">            System.out.println(&quot;0. Back&quot;);</span>
+<span class="nc" id="L40">            System.out.print(&quot;Select an option: &quot;);</span>
+
+<span class="nc" id="L42">            String choice = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L43" title="All 8 branches missed.">            switch (choice) {</span>
+<span class="nc" id="L44">                case &quot;1&quot;: viewAllUsers(userService); break;</span>
+<span class="nc" id="L45">                case &quot;2&quot;: addUser(userService, scanner); break;</span>
+<span class="nc" id="L46">                case &quot;3&quot;: deleteUser(userService, scanner); break;</span>
+<span class="nc" id="L47">                case &quot;4&quot;: promoteUser(userService, scanner); break;</span>
+<span class="nc" id="L48">                case &quot;5&quot;: viewStats(scrollManager); break;</span>
+<span class="nc" id="L49">                case &quot;6&quot;: downloadTaskLog(scanner); break;</span>
+<span class="nc" id="L50">                case &quot;0&quot;: running = false; break;</span>
+<span class="nc" id="L51">                default: System.out.println(&quot;Invalid option.&quot;);</span>
+            }
+<span class="nc" id="L53">        }</span>
+<span class="nc" id="L54">    }</span>
+
+    private static void downloadTaskLog(Scanner scanner) {
+<span class="nc" id="L57">        Path sourcePath = Paths.get(&quot;task_log.txt&quot;);</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">        if (!Files.exists(sourcePath)) {</span>
+<span class="nc" id="L59">            System.out.println(&quot;[Fail] Log file not found at: &quot; + sourcePath.toAbsolutePath());</span>
+<span class="nc" id="L60">            return;</span>
+        }
+<span class="nc" id="L62">        String userHome = System.getProperty(&quot;user.home&quot;);</span>
+<span class="nc" id="L63">        Path baseDir = Paths.get(userHome, &quot;Desktop&quot;);</span>
+<span class="nc bnc" id="L64" title="All 4 branches missed.">        if (!Files.exists(baseDir) || !Files.isDirectory(baseDir)) {</span>
+<span class="nc" id="L65">            System.out.println(&quot;'Desktop' directory not found. Using user's home directory as base.&quot;);</span>
+<span class="nc" id="L66">            baseDir = Paths.get(userHome);</span>
+        }
+<span class="nc" id="L68">        Path destinationLogDir = baseDir.resolve(&quot;log&quot;);</span>
+        try {
+<span class="nc" id="L70">            Files.createDirectories(destinationLogDir);</span>
+<span class="nc" id="L71">        } catch (IOException e) {</span>
+<span class="nc" id="L72">            System.out.println(&quot;[Fail] Could not create target directory at: &quot; + destinationLogDir);</span>
+<span class="nc" id="L73">            System.out.println(&quot;Error: &quot; + e.getMessage());</span>
+<span class="nc" id="L74">            return;</span>
+<span class="nc" id="L75">        }</span>
+<span class="nc" id="L76">        Path destPath = destinationLogDir.resolve(&quot;task_log_downloaded.txt&quot;);</span>
+        try {
+<span class="nc" id="L78">            Files.copy(sourcePath, destPath, StandardCopyOption.REPLACE_EXISTING);</span>
+<span class="nc" id="L79">            System.out.println(&quot;[SUCCESS] Log file successfully copied to: &quot; + destPath.toAbsolutePath());</span>
+<span class="nc" id="L80">            ActivityLogger.task(currentAdminName, &quot;downloaded task log&quot;, destPath.toString());</span>
+<span class="nc" id="L81">        } catch (IOException e) {</span>
+<span class="nc" id="L82">            System.out.println(&quot;[Fail] Error while copying file: &quot; + e.getMessage());</span>
+<span class="nc" id="L83">        }</span>
+<span class="nc" id="L84">    }</span>
+
+
+    private static void viewAllUsers(UserService userService) {
+<span class="fc" id="L88">        ActivityLogger.task(currentAdminName, &quot;viewed all users&quot;);</span>
+<span class="fc" id="L89">        List&lt;User&gt; users = userService.getAllUsers();</span>
+<span class="fc" id="L90">        System.out.println(&quot;\n--- All Registered Users ---&quot;);</span>
+
+<span class="fc" id="L92">        final String fmt = &quot;- %-12s | %-10s | %-30s | %-12s%n&quot;;</span>
+<span class="fc" id="L93">        System.out.printf(fmt, &quot;NAME&quot;, &quot;ROLE&quot;, &quot;EMAIL&quot;, &quot;PHONE&quot;);</span>
+        
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        for (User u : users) {</span>
+<span class="fc" id="L96">            System.out.printf(fmt,u.getUsername(),u.getRole(),</span>
+<span class="fc" id="L97">                    u.getEmail(),u.getPhoneNumber());</span>
+<span class="fc" id="L98">        }</span>
+<span class="fc" id="L99">    }</span>
+
+    private static void addUser(UserService userService, Scanner scanner) {
+<span class="nc" id="L102">        System.out.println(&quot;\n--- Add New User ---&quot;);</span>
+
+        String email;
+        while (true) {
+<span class="nc" id="L106">            System.out.print(&quot;Email: &quot;);</span>
+<span class="nc" id="L107">            String input = scanner.nextLine().trim();</span>
+        
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            if (!input.matches(&quot;^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$&quot;)) {</span>
+<span class="nc" id="L110">                System.out.println(&quot;Invalid email format.&quot;);</span>
+<span class="nc" id="L111">                continue;</span>
+            }
+        
+<span class="nc" id="L114">            boolean exists = userService.getAllUsers().stream()</span>
+<span class="nc bnc" id="L115" title="All 4 branches missed.">                .anyMatch(u -&gt; u.getEmail() != null &amp;&amp; u.getEmail().equalsIgnoreCase(input));</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">            if (exists) {</span>
+<span class="nc" id="L117">                System.out.println(&quot;This email already exists.&quot;);</span>
+<span class="nc" id="L118">                continue;</span>
+            }
+        
+<span class="nc" id="L121">            email = input;</span>
+<span class="nc" id="L122">            break;</span>
+        }
+        
+        String realCode;
+        try {
+<span class="nc" id="L127">            realCode = userService.sendEmailVerificationCode(email);</span>
+<span class="nc" id="L128">        } catch (RuntimeException ex) {</span>
+<span class="nc" id="L129">            System.out.println(&quot;[Fail] Could not send verification email.&quot;);</span>
+<span class="nc" id="L130">            return;</span>
+<span class="nc" id="L131">        }</span>
+        
+<span class="nc" id="L133">        System.out.print(&quot;Enter the 6-digit code: &quot;);</span>
+<span class="nc" id="L134">        String codeInput = scanner.nextLine().trim();</span>
+        
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        if (!userService.verifyEmailCode(email, codeInput)) {   </span>
+<span class="nc" id="L137">            System.out.println(&quot;[Fail] Wrong verification code.&quot;);</span>
+<span class="nc" id="L138">            return;</span>
+        }
+        
+        String username;
+        while (true) {
+<span class="nc" id="L143">            System.out.print(&quot;Username: &quot;);</span>
+<span class="nc" id="L144">            username = scanner.nextLine().trim();</span>
+        
+<span class="nc bnc" id="L146" title="All 2 branches missed.">            if (username.isEmpty()) {</span>
+<span class="nc" id="L147">                System.out.println(&quot;Username cannot be empty.&quot;);</span>
+<span class="nc" id="L148">                continue;</span>
+            }
+        
+<span class="nc" id="L151">            boolean exists = false;</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">            for (User u : userService.getAllUsers()) {</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">                if (u.getUsername().equalsIgnoreCase(username)) {</span>
+<span class="nc" id="L154">                    exists = true;</span>
+<span class="nc" id="L155">                    break;</span>
+                }
+<span class="nc" id="L157">            }</span>
+        
+<span class="nc bnc" id="L159" title="All 2 branches missed.">            if (exists) {</span>
+<span class="nc" id="L160">                System.out.println(&quot;Username already exists.&quot;);</span>
+<span class="nc" id="L161">                continue;</span>
+            }
+            break;
+        }
+        
+        
+        String password;
+        while (true) {
+<span class="nc" id="L169">            System.out.print(&quot;Password (8 alphanumeric): &quot;);</span>
+<span class="nc" id="L170">            password = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L171" title="All 2 branches missed.">            if (!password.matches(&quot;[A-Za-z0-9]{8}&quot;)) {</span>
+<span class="nc" id="L172">                System.out.println(&quot;Password must be EXACTLY 8 letters/numbers, no symbols.&quot;);</span>
+<span class="nc" id="L173">                continue;</span>
+            }
+            break;
+        }
+        
+        String fullName;
+        while (true) {
+<span class="nc" id="L180">            System.out.print(&quot;Full name: &quot;);</span>
+<span class="nc" id="L181">            fullName = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L182" title="All 2 branches missed.">            if (fullName.isEmpty()) {</span>
+<span class="nc" id="L183">                System.out.println(&quot;Full name cannot be blank.&quot;);</span>
+<span class="nc" id="L184">                continue;</span>
+            }
+            break;
+        }
+        
+        String phone;
+        while (true) {
+<span class="nc" id="L191">            System.out.print(&quot;Phone: &quot;);</span>
+<span class="nc" id="L192">            phone = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">            if (!phone.matches(&quot;\\d{8,15}&quot;)) {</span>
+<span class="nc" id="L194">                System.out.println(&quot;Phone must be digits only (8–15 digits).&quot;);</span>
+<span class="nc" id="L195">                continue;</span>
+            }
+            break;
+        }
+        
+        String secQ;
+        while (true) {
+<span class="nc" id="L202">            System.out.print(&quot;Security question: &quot;);</span>
+<span class="nc" id="L203">            secQ = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">            if (secQ.isEmpty()) {</span>
+<span class="nc" id="L205">                System.out.println(&quot;Security question cannot be blank.&quot;);</span>
+<span class="nc" id="L206">                continue;</span>
+            }
+            break;
+        }
+        
+        String secA;
+        while (true) {
+<span class="nc" id="L213">            System.out.print(&quot;Answer: &quot;);</span>
+<span class="nc" id="L214">            secA = scanner.nextLine().trim();</span>
+<span class="nc bnc" id="L215" title="All 2 branches missed.">            if (secA.isEmpty()) {</span>
+<span class="nc" id="L216">                System.out.println(&quot;Security answer cannot be blank.&quot;);</span>
+<span class="nc" id="L217">                continue;</span>
+            }
+            break;
+        }
+        
+        
+<span class="nc" id="L223">        System.out.print(&quot;Role (ADMIN/GENERAL, default: GENERAL): &quot;);</span>
+<span class="nc" id="L224">        String roleStr = scanner.nextLine().trim().toUpperCase();</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        User.Role role = &quot;ADMIN&quot;.equals(roleStr) ? User.Role.ADMIN : User.Role.GENERAL;</span>
+
+<span class="nc" id="L227">        String res = userService.registerUser(username, password, email, fullName, secQ, secA, phone);</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">        if (!&quot;SUCCESS&quot;.equals(res)) {</span>
+<span class="nc" id="L229">            System.out.println(&quot;[Fail] &quot; + res);</span>
+<span class="nc" id="L230">            return;</span>
+        }
+
+<span class="nc bnc" id="L233" title="All 2 branches missed.">        if (role == User.Role.ADMIN) {</span>
+<span class="nc" id="L234">            userService.setUserRole(username, User.Role.ADMIN);</span>
+        }
+
+<span class="nc" id="L237">        System.out.println(&quot;[SUCCESS] User created with role: &quot; + role);</span>
+
+<span class="nc" id="L239">        ActivityLogger.task(currentAdminName, &quot;created user&quot;, username + &quot; (role: &quot; + role.name() + &quot;)&quot;);</span>
+<span class="nc" id="L240">    }</span>
+
+    private static void deleteUser(UserService userService, Scanner scanner) {
+<span class="nc" id="L243">        System.out.print(&quot;Enter username to delete: &quot;);</span>
+<span class="nc" id="L244">        String username = scanner.nextLine().trim();</span>
+<span class="nc" id="L245">        boolean success = userService.deleteUser(username);</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        System.out.println(success ? &quot;[SUCCESS] User deleted.&quot; : &quot;[Fail] User not found.&quot;);</span>
+
+<span class="nc bnc" id="L248" title="All 2 branches missed.">        if (success) {</span>
+<span class="nc" id="L249">            ActivityLogger.task(currentAdminName, &quot;deleted user&quot;, username);</span>
+        }
+<span class="nc" id="L251">    }</span>
+
+    private static void promoteUser(UserService userService, Scanner scanner) {
+<span class="nc" id="L254">        System.out.print(&quot;Enter username to promote: &quot;);</span>
+<span class="nc" id="L255">        String username = scanner.nextLine().trim();</span>
+<span class="nc" id="L256">        boolean success = userService.setUserRole(username, User.Role.ADMIN);</span>
+<span class="nc bnc" id="L257" title="All 2 branches missed.">        System.out.println(success ? &quot;[SUCCESS] Promoted to ADMIN.&quot; : &quot;[Fail] User not found.&quot;);</span>
+
+<span class="nc bnc" id="L259" title="All 2 branches missed.">        if (success) {</span>
+<span class="nc" id="L260">            ActivityLogger.task(currentAdminName, &quot;promoted user&quot;, username + &quot; to ADMIN&quot;);</span>
+        }
+<span class="nc" id="L262">    }</span>
+
+    private static void viewStats(ScrollManager scrollManager) {
+<span class="nc" id="L265">        ActivityLogger.task(currentAdminName, &quot;viewed stats&quot;);</span>
+<span class="nc" id="L266">        List&lt;Scroll&gt; allScrolls = scrollManager.getAllScrolls();</span>
+<span class="nc" id="L267">        int totalScrolls = allScrolls.size();</span>
+<span class="nc" id="L268">        int totalDownloads = 0;</span>
+<span class="nc" id="L269">        Map&lt;String, Integer&gt; uploadsByUser = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L270">        Map&lt;String, Integer&gt; downloadsByUser = new HashMap&lt;&gt;(); </span>
+<span class="nc bnc" id="L271" title="All 2 branches missed.">        for (Scroll s : allScrolls) {</span>
+<span class="nc" id="L272">            totalDownloads += s.getDownloadCount();</span>
+<span class="nc" id="L273">            String uploader = s.getUploaderId();</span>
+<span class="nc" id="L274">            uploadsByUser.put(uploader, uploadsByUser.getOrDefault(uploader, 0) + 1);</span>
+<span class="nc" id="L275">            downloadsByUser.put(uploader, downloadsByUser.getOrDefault(uploader, 0) + s.getDownloadCount());</span>
+<span class="nc" id="L276">        }</span>
+
+<span class="nc" id="L278">        System.out.println(&quot;\n--- VSAS Statistics ---&quot;);</span>
+<span class="nc" id="L279">        System.out.println(&quot;Total Scrolls Registered: &quot; + totalScrolls);</span>
+<span class="nc" id="L280">        System.out.println(&quot;Total Downloads (All Time): &quot; + totalDownloads);</span>
+<span class="nc" id="L281">        System.out.println(&quot;\n--- Uploads by User ---&quot;);</span>
+<span class="nc bnc" id="L282" title="All 2 branches missed.">        if (uploadsByUser.isEmpty()) {</span>
+<span class="nc" id="L283">            System.out.println(&quot;No uploads yet.&quot;);</span>
+        } else {
+<span class="nc" id="L285">            uploadsByUser.entrySet().stream()</span>
+<span class="nc" id="L286">                    .sorted(Map.Entry.&lt;String, Integer&gt;comparingByValue().reversed())</span>
+<span class="nc" id="L287">                    .forEach(entry -&gt; </span>
+<span class="nc" id="L288">                        System.out.printf(&quot;- %-15s: %d scrolls uploaded%n&quot;, entry.getKey(), entry.getValue())</span>
+                    );
+        }
+<span class="nc" id="L291">        System.out.println(&quot;\n--- Downloads by Uploader (Whose scrolls are popular) ---&quot;);</span>
+<span class="nc bnc" id="L292" title="All 2 branches missed.">        if (downloadsByUser.isEmpty()) {</span>
+<span class="nc" id="L293">            System.out.println(&quot;No downloads yet.&quot;);</span>
+        } else {
+<span class="nc" id="L295">            downloadsByUser.entrySet().stream()</span>
+<span class="nc" id="L296">                    .sorted(Map.Entry.&lt;String, Integer&gt;comparingByValue().reversed())</span>
+<span class="nc" id="L297">                    .forEach(entry -&gt; </span>
+<span class="nc" id="L298">                        System.out.printf(&quot;- %-15s: %d downloads (on their scrolls)%n&quot;, entry.getKey(), entry.getValue())</span>
+                    );
+        }
+<span class="nc" id="L301">    }</span>
+}
+
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

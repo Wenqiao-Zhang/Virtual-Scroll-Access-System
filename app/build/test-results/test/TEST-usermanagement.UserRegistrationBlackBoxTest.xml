@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="usermanagement.UserRegistrationBlackBoxTest" tests="4" skipped="2" failures="0" errors="0" timestamp="2025-10-30T09:45:42.615Z" hostname="huis-mbp.shared.sydney.edu.au" time="0.467">
+  <properties/>
+  <testcase name="UM_REG_005_empty_username_rejected()" classname="usermanagement.UserRegistrationBlackBoxTest" time="0.0">
+    <skipped/>
+  </testcase>
+  <testcase name="UM_REG_003_invalid_password_rejected()" classname="usermanagement.UserRegistrationBlackBoxTest" time="0.233"/>
+  <testcase name="UM_REG_004_invalid_email_rejected()" classname="usermanagement.UserRegistrationBlackBoxTest" time="0.0">
+    <skipped/>
+  </testcase>
+  <testcase name="UM_REG_001_register_success_then_login_ok()" classname="usermanagement.UserRegistrationBlackBoxTest" time="0.233"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
