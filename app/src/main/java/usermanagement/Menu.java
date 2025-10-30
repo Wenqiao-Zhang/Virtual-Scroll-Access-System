@@ -14,14 +14,11 @@ import scrollmanagement.Scroll;
 import scrollmanagement.ScrollManager;
 import java.time.format.DateTimeFormatter;
 
-
 public class Menu {
     private static final UserService userService = new UserService();
     private static final Scanner scanner = new Scanner(System.in);
     private static final JsonManagement persistenceManager = new JsonManagement();
     private static final ScrollManager scrollManager = new ScrollManager();
-
-
     private static boolean running = true;
 
     public static void show() {
@@ -75,9 +72,7 @@ public class Menu {
     
         if (loggedInUser != null) {
             System.out.println("Welcome back, " + loggedInUser.getFullName() + "!");
-    
             SpectatorMode spectator = new SpectatorMode(loggedInUser);
-
             if (loggedInUser.getRole() == User.Role.ADMIN) {
                 while (true) {
                     System.out.println("\nYou are logged in as an ADMIN. Choose your mode:");
@@ -105,11 +100,9 @@ public class Menu {
                     }
                 }
             } 
-
             else {
                 showUserMenu(loggedInUser);
             }
-    
         } else {
             System.out.println("Login failed. Please check your credentials.");
         }
@@ -130,7 +123,7 @@ public class Menu {
                     handleViewScrolls(currentUser, false);
                     break;
                 case "2":
-                    System.out.println("Updating profile...");
+                    handleUpdateProfile(currentUser);
                     break;
                 case "3":
                     userMenuRunning = false;
@@ -147,7 +140,7 @@ public class Menu {
         while (true) {
             System.out.println("\n--- All Available Scrolls ---");
             List<Scroll> scrolls = scrollManager.getAllScrolls();
-    
+
             // Handle case where no scrolls exist
             if (scrolls.isEmpty()) {
                 System.out.println("No scrolls available.");
@@ -190,7 +183,6 @@ public class Menu {
             System.out.println("  [s]       → Search scrolls");
             System.out.println("  [q]       → Return to previous menu");
             System.out.print("Enter choice: ");
-    
             String choice = scanner.nextLine().trim().toLowerCase();
     
             switch (choice) {
@@ -319,26 +311,20 @@ public class Menu {
         }
     }
 
-
-
-
     private static void handleUploadScroll(User currentUser) {
         System.out.println("\n--- Upload a New Scroll ---");
         System.out.print("Enter scroll name: ");
         String name = scanner.nextLine().trim();
         System.out.print("Enter file path: ");
         String path = scanner.nextLine().trim();
-
         File file = new File(path);
         if (!file.exists()) {
             System.out.println("File not found. Upload cancelled.");
             return;
         }
-
         scrollManager.addScroll(name, currentUser.getUsername(), file);
         System.out.println("Scroll uploaded successfully.");
     }
-
 
     private static void handleEditScroll(User currentUser) {
         System.out.println("\n--- Edit My Scrolls ---");
@@ -424,8 +410,6 @@ public class Menu {
     }
 
 
-
-
     private static void handleRemoveScroll(User currentUser) {
         System.out.println("\n--- Remove My Scrolls ---");
         List<Scroll> userScrolls = scrollManager.getScrollsByUploader(currentUser.getUsername());
@@ -486,9 +470,6 @@ public class Menu {
             System.out.println("Delete cancelled.");
         }
     }
-
-
-
 
     private static void handleSearchScrolls() {
         System.out.println("\n--- Search Scrolls ---");
@@ -569,8 +550,6 @@ public class Menu {
         }
     }
 
-
-
     private static void handleRegister() {
         System.out.println("\n--- New User Registration ---");
         String email;
@@ -631,10 +610,7 @@ public class Menu {
         String securityQuestion = scanner.nextLine().trim();
         System.out.print("Enter answer: ");
         String securityAnswer = scanner.nextLine().trim();
-          
-       
         String result = userService.registerUser(username, password, email, fullName, securityQuestion,securityAnswer, phoneNumber);
-    
         switch (result) {
             case "SUCCESS":
                 System.out.println("Registration successful! You can now log in.");
@@ -697,9 +673,7 @@ public class Menu {
             System.out.println("2. View as GUEST user");
             System.out.println("3. Back to previous menu");
             System.out.print("Select: ");
-    
             String choice = scanner.nextLine().trim();
-    
             switch (choice) {
                 case "1":
                     spectator.enter(SpectatorMode.As.GENERAL);
@@ -707,7 +681,6 @@ public class Menu {
                     showUserMenu(spectator.actualUser());
                     spectator.exit();
                     return;
-    
                 case "2":
                     spectator.enter(SpectatorMode.As.GUEST);
                     System.out.println("Now spectating as GUEST user.");
@@ -715,15 +688,144 @@ public class Menu {
                     guestMode.startSession(scanner);
                     spectator.exit();
                     return;
-    
                 case "3":
                     spectator.exit();
                     System.out.println("Returning to admin options...");
                     return;
-    
                 default:
                     System.out.println("Invalid option. Please try again.");
             }
+        }
+    }
+
+    private static void handleUpdateProfile(User me) {
+        while (true) {
+            System.out.println("\n--- Update Profile ---");
+            System.out.println("Current Name: " + (me.getFullName() != null && !me.getFullName().isEmpty() ? me.getFullName() : "N/A"));
+            System.out.println("Current Phone: " + (me.getPhoneNumber() != null && !me.getPhoneNumber().isEmpty() ? me.getPhoneNumber() : "N/A"));
+            System.out.println("Current Email: " + me.getEmail());
+            
+            System.out.println("\n1. Edit full name");
+            System.out.println("2. Edit phone");
+            System.out.println("3. Change password");
+            System.out.println("4. Change email"); 
+            System.out.println("5. Back"); 
+            System.out.print("Select: ");
+            String c = scanner.nextLine().trim();
+
+            switch (c) {
+                case "1":
+                    editNameFlow(me);
+                    break;
+                case "2":
+                    editPhoneFlow(me);
+                    break;
+                case "3":
+                    changePasswordFlow(me);
+                    break;
+                case "4":
+                    changeEmailFlow(me);
+                    break;
+                case "5":
+                    return;
+                default:
+                    System.out.println("Invalid option. Please try again.");
+            }
+        }
+    }
+
+    private static void editNameFlow(User me) {
+        System.out.print("New full name (blank=cancel): ");
+        String name = scanner.nextLine().trim();
+        if (name.isEmpty()) {
+            System.out.println("Edit cancelled.");
+            return;
+        }
+        boolean ok = userService.updateFullName(me.getUsername(), name);
+        if (ok) {
+            me.setFullName(name);
+            System.out.println("[OK] Name updated.");
+        } else {
+            System.out.println("[ERROR] Could not update name (User not found).");
+        }
+    }
+    
+    private static void editPhoneFlow(User me) {
+        System.out.print("New phone (blank=cancel): ");
+        String phone = scanner.nextLine().trim();
+        if (phone.isEmpty()) {
+            System.out.println("Edit cancelled.");
+            return;
+        }
+        String result = userService.updatePhoneNumber(me.getUsername(), phone);
+        switch (result) {
+            case "SUCCESS":
+                me.setPhoneNumber(phone);
+                System.out.println("[OK] Phone updated.");
+                break;
+            default:
+                System.out.println("[ERROR] Could not update phone (User not found).");
+        }
+    }
+    
+    private static void changePasswordFlow(User me) {
+        System.out.print("Old password: ");
+        String oldPwd = scanner.nextLine();
+        System.out.print("New password (8 alphanumeric): ");
+        String newPwd = scanner.nextLine().trim();
+        String result = userService.changePassword(me.getUsername(), oldPwd, newPwd);
+        switch (result) {
+            case "SUCCESS":
+                System.out.println("[OK] Password changed successfully.");
+                break;
+            case "ERROR_OLD_PASSWORD_INCORRECT":
+                System.out.println("[ERROR] Old password incorrect.");
+                break;
+            case "ERROR_PASSWORD_INVALID":
+                System.out.println("[ERROR] New password must be exactly 8 alphanumeric characters.");
+                break;
+            default:
+                System.out.println("[ERROR] Could not change password (User not found).");
+        }
+    }
+    
+    private static void changeEmailFlow(User me) {
+        System.out.print("Enter new email address: ");
+        String newEmail = scanner.nextLine().trim();
+
+        if (newEmail.equalsIgnoreCase(me.getEmail())) {
+            System.out.println("This is already your current email address.");
+            return;
+        }
+        if (!newEmail.contains("@")) {
+            System.out.println("Invalid email format.");
+            return;
+        }
+
+        String expectedCode = userService.requestEmailChange(newEmail);
+
+        if ("ERROR_EMAIL_EXISTS".equals(expectedCode)) {
+            System.out.println("[ERROR] This email address is already in use by another account.");
+            return;
+        }
+        if ("ERROR_EMAIL_SEND".equals(expectedCode)) {
+            System.out.println("[ERROR] Failed to send verification email. Please try again later.");
+            return;
+        }
+
+        System.out.print("Enter the 6-digit code sent to " + newEmail + ": ");
+        String inputCode = scanner.nextLine().trim();
+
+        if (inputCode.equals(expectedCode)) {
+            boolean success = userService.completeEmailChange(me.getUsername(), newEmail);
+            if (success) {
+                System.out.println("[OK] Email address updated successfully.");
+                me.setEmail(newEmail); 
+            } else {
+                System.out.println("[ERROR] Failed to finalize email change (User not found).");
+            }
+        } else {
+            System.out.println("Incorrect code. Email change cancelled.");
         }
     }
 }
