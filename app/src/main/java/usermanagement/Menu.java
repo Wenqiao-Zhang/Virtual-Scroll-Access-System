@@ -610,14 +610,16 @@ public class Menu {
     private static void handleUpdateProfile(User me) {
         while (true) {
             System.out.println("\n--- Update Profile ---");
-            System.out.println("Current Name: " + (me.getFullName() != null && !me.getFullName().isEmpty() ? me.getFullName() : "N/A"));
+            System.out.println("Current Full Name: " + (me.getFullName() != null && !me.getFullName().isEmpty() ? me.getFullName() : "N/A"));
             System.out.println("Current Phone: " + (me.getPhoneNumber() != null && !me.getPhoneNumber().isEmpty() ? me.getPhoneNumber() : "N/A"));
             System.out.println("Current Email: " + me.getEmail());
+            System.out.println("Current Username: " + me.getUsername());
             System.out.println("\n1. Edit full name");
             System.out.println("2. Edit phone");
             System.out.println("3. Change password");
             System.out.println("4. Change email"); 
-            System.out.println("5. Back"); 
+            System.out.println("5. Change username"); 
+            System.out.println("6. Back");            
             System.out.print("Select: ");
             String c = scanner.nextLine().trim();
             switch (c) {
@@ -633,7 +635,10 @@ public class Menu {
                 case "4":
                     changeEmailFlow(me);
                     break;
-                case "5":
+                case "5": 
+                    changeUsernameFlow(me);
+                    break;
+                case "6": 
                     return;
                 default:
                     System.out.println("Invalid option. Please try again.");
@@ -735,4 +740,30 @@ public class Menu {
             System.out.println("Incorrect code. Email change cancelled.");
         }
     }
+
+
+    private static void changeUsernameFlow(User me) {
+        System.out.print("Enter new username (blank=cancel): ");
+        String newUsername = scanner.nextLine().trim();
+        if (newUsername.isEmpty()) {
+            System.out.println("Change cancelled.");
+            return;
+        }
+        String result = userService.changeUsername(me.getUsername(), newUsername, scrollManager);
+        switch (result) {
+            case "SUCCESS":
+                System.out.println("[SUCCESS] Username updated successfully.");
+                me.setUsername(newUsername); 
+                break;
+            case "ERROR_USERNAME_EXISTS":
+                System.out.println("[ERROR] That username is already taken.");
+                break;
+            case "ERROR_USERNAME_EMPTY":
+                System.out.println("[ERROR] Username cannot be empty.");
+                break;
+            default:
+                System.out.println("[ERROR] An unknown error occurred: " + result);
+        }
+    }
+
 }
