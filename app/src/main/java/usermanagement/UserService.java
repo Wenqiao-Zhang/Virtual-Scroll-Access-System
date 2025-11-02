@@ -263,4 +263,33 @@ public class UserService {
         boolean ok = updateProfile(username, null, newPhone); 
         return ok ? "SUCCESS" : "ERROR_USER_NOT_FOUND";
     }
+
+   
+    public String changeUsername(String oldUsername, String newUsername, scrollmanagement.ScrollManager scrollManager) {
+        if (newUsername == null || newUsername.isBlank()) {
+            return "ERROR_USERNAME_EMPTY";
+        }
+        if (newUsername.equalsIgnoreCase(oldUsername)) {
+            return "SUCCESS"; 
+        }
+        List<User> users = persistenceManager.readUsers();
+        User userToUpdate = null;
+        for (User u : users) {
+            if (u.getUsername().equalsIgnoreCase(newUsername)) {
+                return "ERROR_USERNAME_EXISTS"; 
+            }
+            if (u.getUsername().equals(oldUsername)) {
+                userToUpdate = u;
+            }
+        }
+        if (userToUpdate == null) {
+            return "ERROR_USER_NOT_FOUND"; 
+        }
+        userToUpdate.setUsername(newUsername);
+        persistenceManager.writeUsers(users);
+        scrollManager.updateUploaderId(oldUsername, newUsername);
+        ActivityLogger.task(newUsername, "username changed from", oldUsername);
+        return "SUCCESS";
+    }
 }
+
