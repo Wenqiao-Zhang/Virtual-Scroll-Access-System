@@ -280,11 +280,11 @@ class ScrollManagerTest {
 
         File downloads = new File(System.getProperty("user.home") + "/Desktop/downloads");
         downloads.mkdirs();
-        downloads.setWritable(false); // simulate permission failure
+        downloads.setWritable(false); 
 
         assertFalse(manager.downloadScroll(s.getScrollId()));
 
-        downloads.setWritable(true); // reset so teardown works
+        downloads.setWritable(true); 
     }
 
     @Test
@@ -294,5 +294,49 @@ class ScrollManagerTest {
 
         ScrollManager m2 = new ScrollManager();
         assertTrue(downloads.exists());
+    }
+
+    @Test
+    void testUpdateUploaderIdChangesMatchingScrolls() { 
+        // verifies uploader ID updated and persisted
+        manager.addScroll("Scroll1", "oldUser", tempScrollFile);
+        manager.addScroll("Scroll2", "oldUser", tempScrollFile);
+        manager.addScroll("Scroll3", "anotherUser", tempScrollFile);
+
+        manager.updateUploaderId("oldUser", "newUser");
+
+        ScrollManager reloaded = new ScrollManager();
+        long count = reloaded.getAllScrolls().stream()
+            .filter(s -> s.getUploaderId().equals("newUser"))
+            .count();
+
+        assertEquals(2, count);
+    }
+
+    @Test
+    void testUpdateUploaderIdNoMatchDoesNothing() { 
+        // verifies no change if no uploader matches
+        manager.addScroll("A", "someone", tempScrollFile);
+
+        manager.updateUploaderId("notMatch", "newUser");
+
+        ScrollManager reloaded = new ScrollManager();
+        assertEquals("someone", reloaded.getAllScrolls().get(0).getUploaderId());
+    }
+
+    @Test
+    void testUpdateUploaderIdDoesNotChangeOtherFields() { 
+        // verifies name + file + dates unchanged
+        manager.addScroll("KeepName", "oldUser", tempScrollFile);
+        Scroll before = manager.getAllScrolls().get(0);
+
+        manager.updateUploaderId("oldUser", "newUser");
+
+        Scroll after = new ScrollManager().getAllScrolls().get(0);
+
+        assertEquals("KeepName", after.getScrollName());
+        assertEquals(before.getBinaryFile().getAbsolutePath(), after.getBinaryFile().getAbsolutePath());
+        assertEquals(before.getUploadDate(), after.getUploadDate());
+        assertEquals(before.getDownloadCount(), after.getDownloadCount());
     }
 }
