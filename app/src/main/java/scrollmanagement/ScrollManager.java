@@ -72,24 +72,23 @@ public class ScrollManager {
     }
 
     private List<Scroll> loadScrolls() {
-    File file = new File(SCROLLS_FILE_PATH);
-    if (!file.exists() || file.length() == 0) {
-        return new ArrayList<>();
-    }
+        File file = new File(SCROLLS_FILE_PATH);
+        if (!file.exists() || file.length() == 0) {
+            return new ArrayList<>();
+        }
 
-    try (Reader reader = new FileReader(file)) {
-        Type listType = new TypeToken<ArrayList<Scroll>>(){}.getType();
-        List<Scroll> result = gson.fromJson(reader, listType);
-        return result != null ? result : new ArrayList<>();
-    } catch (IOException | JsonSyntaxException e) {
-        System.out.println("Error loading scrolls: " + e.getMessage());
-        try {
-            new FileWriter(file, false).close();
-        } catch (IOException ignore) {}
-        return new ArrayList<>();
+        try (Reader reader = new FileReader(file)) {
+            Type listType = new TypeToken<ArrayList<Scroll>>(){}.getType();
+            List<Scroll> result = gson.fromJson(reader, listType);
+            return result != null ? result : new ArrayList<>();
+        } catch (IOException | JsonSyntaxException e) {
+            System.out.println("Error loading scrolls: " + e.getMessage());
+            try {
+                new FileWriter(file, false).close();
+            } catch (IOException ignore) {}
+            return new ArrayList<>();
+        }
     }
-}
-
 
     private void saveScrolls() {
         try (Writer writer = new FileWriter(SCROLLS_FILE_PATH)) {
@@ -180,7 +179,6 @@ public class ScrollManager {
             return result;
     }
 
-
     public boolean downloadScroll(String scrollId) {
         for (Scroll s : scrolls) {
             if (s.getScrollId().equals(scrollId)) {
@@ -202,5 +200,19 @@ public class ScrollManager {
             }
         }
         return false;
+    }
+
+    public void updateUploaderId(String oldUploaderId, String newUploaderId) {
+        boolean changed = false;
+        for (Scroll s : this.scrolls) {
+            if (s.getUploaderId().equals(oldUploaderId)) {
+                s.setUploaderId(newUploaderId);
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveScrolls();
+            ActivityLogger.task(newUploaderId, "transferred scroll ownership from", oldUploaderId + " -> " + newUploaderId);
+        }
     }
 }
