@@ -1,6 +1,6 @@
 # **Virtual Scroll Access System (VSAS) – T18-06**
 
-> **Sprint 2 Deliverable – Feature Expansion + Testing + CI/CD Integration**
+> **Sprint 3 Deliverable – Feature Expansion + Testing + CI/CD Integration**
 
 ---
 
@@ -8,12 +8,12 @@
 
 The **Virtual Scroll Access System (VASS)** is a command-line Java application designed for managing digital
 scrolls.
-It supports **user registration, login, guest access, password recovery,** and **scroll management**, developed
+It supports **user management,** and **scroll management**, developed
 using **Agile Scrum** and **CI/CD** practices.
 
 This sprint focuses on:
-- Expanding **user roles and permissions**
-- Introducing **scroll management**
+- Expanding **scroll management**
+- Introducing **log management**
 - Improving **test coverage (> 75%)**
 - Strengthening **CI/CD pipelines**
 
@@ -21,12 +21,12 @@ This sprint focuses on:
 
 ## Team Members & Scrum Roles
 
-| Role              | Member   | Responsibilities                          | 
-|-------------------|----------|-------------------------------------------|
-| **Product Owner** | hlau0093 | Oversees backlog & feature prioritization |
-| **Scrum Master**  | wzha0623 | Coordinates sprints, manages meetings     |
-| **Developer 1**   | leji0293 | User management, Scroll management        |
-| **Developer 2**   | swin6102 | Testing, documentation, README updates    |
+| Role              | Member   | Responsibilities                                | 
+|-------------------|----------|-------------------------------------------------|
+| **Product Owner** | hlau0093 | Feature prioritization, testing, documentation  |
+| **Scrum Master**  | wzha0623 | UI, Scroll management, documentation            |
+| **Developer 1**   | leji0293 | User management, Log management, documentation  |
+| **Developer 2**   | swin6102 | Testing, documentation                          |
 
 ---
 
@@ -41,14 +41,14 @@ merges into the main branch were performed only after peer review by the Integra
 ## Core Features
 
 ### User Management
-- Register, login, logout and password reset
+- Register, login, logout and infomation update
 - Security-question verification
 - Role-based access: **User**, **Guest**, **Admin**
-- Admin functions: add/delete users, view usage stats
+- Admin functions: add/delete users, view usage stats, download logs
 - Password hashing (bcrypt or equivalent)
 
 ### Scroll Management
-- Upload, edit, and remove scrolls
+- Preview, download, upload, edit, and remove scrolls
 - View and filter scroll list by ID/uploader/date
 - Guest users can browse only 
 
@@ -73,7 +73,7 @@ merges into the main branch were performed only after peer review by the Integra
     ```
 2. **Build the project**
     ```bash
-   $ ./gradlew clean build
+    $ ./gradlew build
    ```
 
 3. **Run automated tests + generate coverage report**
@@ -90,12 +90,9 @@ merges into the main branch were performed only after peer review by the Integra
 ## Running the Application
 
 ```bash
-$ ./gradlew run
+$ java -jar app/build/libs/app.jar
 ```
-or
-```bash
-$ ./gradle run --console=plain  # For neat formatting purpose
-```
+
 
 When launched, the CLI displays:
 ```
@@ -119,11 +116,8 @@ Select an option:
 2. Use the following Gradle commands:
 
 ``` bash
-$ gradle build    # Build project
-$ gradle run      # Run application
-#OR
-$ gradle run --console=plain    # For neat formatting purpose 
-$ gradle test     # Run tests
+$ ./gradlew build
+$ java -jar app/build/libs/app.jar
 ```
 
 ---
@@ -144,8 +138,10 @@ $ gradle test     # Run tests
 
 | Sprint       | Tag              | Highlights                                    |
 |--------------|------------------|-----------------------------------------------|
-| Sprint 1     | v.1.0-sprint1    | Basic user management + login + basic testing |
-| **Sprint 2** | **v2.0-sprint2** | Scroll management + testing + coverage        |
+| Sprint 1     | v.1.0-sprint1    | Basic user management + UI + basic testing    |
+| Sprint 2     | v.2.0-sprint2    | Scroll management + user management + testing |
+| **Sprint 3** | **v3.0-sprint3** | Scroll management + log management + testing  |
+
 
 ---
 
