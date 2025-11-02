@@ -218,7 +218,6 @@ class UserServiceCoreTest {
         assertFalse(service.updateProfile("ghost", "Name", "1234"));
     }
     
-    
     // ––––– sendEmailVerificationCode –––––
     @Test
     void sending_code_twice_invalidates_old_code() {
@@ -296,4 +295,256 @@ class UserServiceCoreTest {
 //        String out = service.registerUser("badmail", "Abc12345", "not-an-email", "B", "Q", "A", "0");
 //        assertEquals("ERROR_EMAIL_INVALID", out);
 //    }
+
+    @Test
+    void updateProfile_no_changes_returns_true_no_write() {
+        service.registerUser("u", "Abc12345", "u@ex.com", "Old", "Q", "A", "111");
+        // Pass blanks so neither name nor phone is updated
+        assertTrue(service.updateProfile("u", "   ", "  "));
+
+        User u = new JsonManagement().readUsers().stream()
+                .filter(x -> x.getUsername().equals("u")).findFirst().orElseThrow();
+        assertEquals("Old", u.getFullName());
+        assertEquals("111", u.getPhoneNumber());
+    }
+
+    @Test
+    void updateProfile_name_only_changes() {
+        service.registerUser("n", "Abc12345", "n@ex.com", "OldName", "Q", "A", "555");
+        assertTrue(service.updateProfile("n", "NewName", null));
+        User u = new JsonManagement().readUsers().stream()
+                .filter(x -> x.getUsername().equals("n")).findFirst().orElseThrow();
+        assertEquals("NewName", u.getFullName());
+        assertEquals("555", u.getPhoneNumber()); // unchanged
+    }
+
+    @Test
+    void updateProfile_phone_only_changes() {
+        service.registerUser("p", "Abc12345", "p@ex.com", "Name", "Q", "A", "000");
+        assertTrue(service.updateProfile("p", null, "999"));
+        User u = new JsonManagement().readUsers().stream()
+                .filter(x -> x.getUsername().equals("p")).findFirst().orElseThrow();
+        assertEquals("Name", u.getFullName());   // unchanged
+        assertEquals("999", u.getPhoneNumber());
+    }
+
+    @Test
+    void completeEmailChange_null_args_false() {
+        assertFalse(service.completeEmailChange(null, "a@e.com"));
+        assertFalse(service.completeEmailChange("u", null));
+    }
+
+    @Test
+    void completeEmailChange_user_not_found_false() {
+        assertFalse(service.completeEmailChange("ghost", "new@e.com"));
+    }
+
+    @Test
+    void getAllUsers_returns_list() {
+        service.registerUser("x", "Abc12345", "x@e.com", "X", "Q", "A", "1");
+        assertEquals(1, service.getAllUsers().size());
+    }
+
+    @Test
+    void changeUsername_new_empty_error() {
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("ERROR_USERNAME_EMPTY", service.changeUsername("old", "  ", sm));
+    }
+
+    @Test
+    void changeUsername_same_as_old_returns_success() {
+        service.registerUser("same", "Abc12345", "s@e.com", "S", "Q", "A", "1");
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("SUCCESS", service.changeUsername("same", "same", sm));
+    }
+
+    @Test
+    void changeUsername_user_not_found_error() {
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("ERROR_USER_NOT_FOUND", service.changeUsername("ghost", "new", sm));
+    }
+
+    @Test
+    void changeUsername_username_taken_error() {
+        service.registerUser("a", "Abc12345", "a@e.com", "A", "Q", "A", "1");
+        service.registerUser("b", "Abc12345", "b@e.com", "B", "Q", "A", "1");
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("ERROR_USERNAME_EXISTS", service.changeUsername("a", "b", sm));
+    }
+
+    @Test
+    void register_invalid_password_8chars_but_non_alnum() {
+        String res = service.registerUser("badfmt", "Abc12$%!", "bf@e.com", "B", "Q", "A", "0");
+        assertTrue(res.contains("ERROR_PASSWORD_INVALID") || res.contains("ERROR"), "Should reject non-alnum");
+    }
+
+    @Test
+    void changePassword_old_ok_but_new_invalid_rejected() {
+        service.registerUser("cpx", "Abc12345", "cpx@e.com", "CPX", "Q", "A", "1");
+        assertEquals("ERROR_PASSWORD_INVALID",
+                service.changePassword("cpx", "Abc12345", "short")); // 5 chars → invalid
+    }
+
+    @Test
+    void updatePhoneNumber_unknown_user_returns_error() {
+        assertEquals("ERROR_USER_NOT_FOUND", service.updatePhoneNumber("ghost", "123456"));
+    }
+
+    @Test
+    void sendEmailVerificationCode_existing_user_email_returns_error() {
+        service.registerUser("e1", "Abc12345", "e1@e.com", "E1", "Q", "A", "1");
+        assertEquals("ERROR_EMAIL_EXISTS", service.sendEmailVerificationCode("e1@e.com"));
+    }
+
+    @Test
+    void requestEmailChange_null_email_triggers_send_error_and_covers_null_branch() {
+        String out = service.requestEmailChange(null);
+        assertEquals("ERROR_EMAIL_SEND", out);
+    }
+
+    @Test
+    void verifySecurityAnswer_trims_and_is_case_insensitive() {
+        service.registerUser("sa", "Abc12345", "sa@e.com", "SA", "Pet?", "Fluffy", "1");
+        assertTrue(service.verifySecurityAnswerByUsername("sa", "   fLuFfY   "));
+    }
+
+    @Test
+    void changeUsername_username_taken_case_insensitive() {
+        service.registerUser("aa", "Abc12345", "aa@e.com", "AA", "Q", "A", "1");
+        service.registerUser("bb", "Abc12345", "bb@e.com", "BB", "Q", "A", "1");
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("ERROR_USERNAME_EXISTS", service.changeUsername("aa", "BB", sm));
+    }
+
+    @Test
+    void register_rejects_null_password() {
+        String res = service.registerUser("nullpw", null, "npw@e.com", "NPW", "Q", "A", "0");
+        assertTrue(res.contains("ERROR_PASSWORD_INVALID") || res.contains("ERROR"));
+    }
+
+    @Test
+    void resetPassword_null_new_password_rejected() {
+        service.registerUser("rpnull", "Abc12345", "rpnull@e.com", "R", "Q", "A", "1");
+        assertEquals("ERROR_PASSWORD_INVALID", service.resetPasswordByUsername("rpnull", null));
+    }
+
+    @Test
+    void changeUsername_new_is_null_error() {
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("ERROR_USERNAME_EMPTY", service.changeUsername("any", null, sm));
+    }
+
+    @Test
+    void changeUsername_user_not_found_when_case_differs() {
+        // register ALICE (uppercase)
+        service.registerUser("ALICE", "Abc12345", "a@e.com", "A", "Q", "A", "1");
+        var sm = new scrollmanagement.ScrollManager();
+        // old username passed in lowercase won't match (impl uses equals, not equalsIgnoreCase)
+        assertEquals("ERROR_USER_NOT_FOUND", service.changeUsername("alice", "alice2", sm));
+    }
+
+    @Test
+    void changePassword_old_ok_but_new_null_rejected() {
+        service.registerUser("cpnull", "Abc12345", "cpnull@e.com", "X", "Q", "A", "1");
+        assertEquals("ERROR_PASSWORD_INVALID",
+                service.changePassword("cpnull", "Abc12345", null));
+    }
+
+    @Test
+    void resetPassword_username_match_is_case_insensitive() {
+        service.registerUser("lower", "Abc12345", "lower@e.com", "L", "Q", "A", "1");
+        assertEquals("SUCCESS", service.resetPasswordByUsername("LOWER", "Zzz12345"));
+        assertNotNull(service.loginUser("lower", "Zzz12345"));
+    }
+
+    @Test
+    void getSecurityQuestion_skips_first_user_then_finds_second() {
+        service.registerUser("u1", "Abc12345", "u1@e.com", "U1", "Q1", "A1", "1");
+        service.registerUser("target", "Abc12345", "t@e.com", "T", "My Q?", "Ans", "2");
+        assertEquals("My Q?", service.getSecurityQuestionByUsername("target"));
+    }
+
+    @Test
+    void verifySecurityAnswer_skips_first_user_then_checks_second() {
+        service.registerUser("x1", "Abc12345", "x1@e.com", "X1", "Pet?", "DOG", "1");
+        service.registerUser("who", "Abc12345", "who@e.com", "Who", "Pet?", "Cat", "2");
+        assertTrue(service.verifySecurityAnswerByUsername("who", "cat")); // case-insensitive
+    }
+
+    @Test
+    void changeUsername_same_as_old_case_insensitive_returns_success() {
+        service.registerUser("mix", "Abc12345", "mix@e.com", "M", "Q", "A", "1");
+        var sm = new scrollmanagement.ScrollManager();
+        // new differs only by case --> should hit the early equalsIgnoreCase branch
+        assertEquals("SUCCESS", service.changeUsername("mix", "MIX", sm));
+    }
+
+    @Test
+    void completeEmailChange_skips_null_username_and_updates_target() {
+        JsonManagement jm = new JsonManagement();
+        var list = new java.util.ArrayList<User>();
+        // First user has null username --> should be safely skipped by the guard
+        list.add(new User(null, "n@e.com", "NullName", "dummy", "0", "Q", "A"));
+        list.add(new User("tgt", "old@e.com", "T", "dummy", "0", "Q", "A"));
+        jm.writeUsers(list);
+
+        assertTrue(service.completeEmailChange("tgt", "new@e.com"));
+
+        User u = jm.readUsers().stream()
+                .filter(x -> "tgt".equals(x.getUsername())).findFirst().orElseThrow();
+        assertEquals("new@e.com", u.getEmail());
+    }
+
+    @Test
+    void requestEmailChange_ignores_users_with_null_email() {
+        JsonManagement jm = new JsonManagement();
+        var list = new java.util.ArrayList<User>();
+        list.add(new User("someone", null, "N", "dummy", "0", "Q", "A"));
+        jm.writeUsers(list);
+
+        // unique and non-existent domain --> triggers send path
+        assertEquals("ERROR_EMAIL_SEND", service.requestEmailChange("unique2@nowhere.invalid"));
+    }
+
+    @Test
+    void changeUsername_success_updates_and_persists() {
+        // seed one user to rename and also another user so the loop has work
+        service.registerUser("old", "Abc12345", "old@e.com", "Old", "Q", "A", "1");
+        service.registerUser("someone", "Abc12345", "s@e.com", "S", "Q", "A", "2");
+
+        var sm = new scrollmanagement.ScrollManager();
+        assertEquals("SUCCESS", service.changeUsername("old", "newname", sm));
+
+        // persisted?
+        User renamed = new JsonManagement().readUsers().stream()
+                .filter(u -> "newname".equals(u.getUsername()))
+                .findFirst().orElseThrow();
+        assertEquals("newname", renamed.getUsername());
+    }
+
+    @Test
+    void changePassword_skips_first_then_updates_second() {
+        service.registerUser("first",  "Abc12345", "f@e.com", "F", "Q", "A", "1");
+        service.registerUser("second", "Abc12345", "s@e.com", "S", "Q", "A", "2");
+        assertEquals("SUCCESS", service.changePassword("second", "Abc12345", "Zzz12345"));
+        assertNotNull(service.loginUser("second", "Zzz12345"));
+    }
+
+    @Test
+    void resetPassword_skips_first_then_updates_second() {
+        service.registerUser("r1", "Abc12345", "r1@e.com", "R1", "Q", "A", "1");
+        service.registerUser("r2", "Abc12345", "r2@e.com", "R2", "Q", "A", "2");
+        assertEquals("SUCCESS", service.resetPasswordByUsername("r2", "Zzz12345"));
+        assertNotNull(service.loginUser("r2", "Zzz12345"));
+    }
+
+    @Test
+    void completeEmailChange_skips_others_then_updates_target() {
+        service.registerUser("x",  "Abc12345", "x@e.com",  "X", "Q", "A", "1");
+        service.registerUser("em2","Abc12345", "old2@e.com","E2","Q","A","2");
+        assertTrue(service.completeEmailChange("em2", "new2@e.com"));
+        User u = new JsonManagement().readUsers().stream()
+                .filter(t -> "em2".equals(t.getUsername())).findFirst().orElseThrow();
+        assertEquals("new2@e.com", u.getEmail());
+    }
 }
