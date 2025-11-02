@@ -567,13 +567,38 @@ public class Menu {
     }
 
     private static void previewScroll(Scroll selected) {
+        File file = selected.getBinaryFile();
         System.out.println("\n--- Previewing Scroll ---");
         System.out.println("Name: " + selected.getScrollName());
         System.out.println("Uploader: " + selected.getUploaderId());
         System.out.println("Upload Date: " + selected.getUploadDate());
         System.out.println("Downloads: " + selected.getDownloadCount());
-        System.out.println("\n[Guests cannot download this scroll.]");
+    
+        System.out.println("\n--- Content (Read-Only Preview) ---");
+    
+        if (!file.exists()) {
+            System.out.println("[File not found]");
+            return;
+        }
+    
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            int count = 0;
+            while ((line = reader.readLine()) != null && count < 10) {
+                System.out.println(line);
+                count++;
+            }
+            if (count == 10) {
+                System.out.println("... [Preview truncated]");
+            }
+        } catch (IOException e) {
+            System.out.println("[Error reading scroll: " + e.getMessage() + "]");
+        }
+    
+        System.out.println("\n[Guests cannot download or edit this scroll.]");
+        ActivityLogger.task("GUEST", "previewed scroll", selected.getScrollName());
     }
+    
 
     private static void handleSpectatorMode(SpectatorMode spectator) {
         while (true) {
