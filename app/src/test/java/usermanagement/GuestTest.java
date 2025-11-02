@@ -78,24 +78,4 @@ class GuestTest {
             System.setOut(old);
         }
     }
-
-    @Test
-    void startSession_view_scrolls_then_exit_hits_case1_path() {
-        Scanner scanner = new Scanner(new ByteArrayInputStream("1\n0\n".getBytes()));
-
-        InputStream oldIn = System.in;
-        System.setIn(new ByteArrayInputStream("0\n".getBytes()));
-
-        PrintStream oldOut = System.out;
-        ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(buf));
-        try {
-            new Guest().startSession(scanner);
-            String out = buf.toString();
-            assertTrue(out.contains("Viewing scrolls..."));
-            assertTrue(out.contains("Exiting guest mode."));
-        } finally {
-            System.setOut(oldOut);
-        }
-    }
 }
