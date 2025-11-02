@@ -15,7 +15,7 @@ public class Scroll implements Serializable {
 
     private final String scrollId;
     private String scrollName;
-    private final String uploaderId;
+    private String uploaderId;
     private final LocalDateTime uploadDate;
     private LocalDateTime lastModified;
     private File binaryFile;
@@ -72,6 +72,10 @@ public class Scroll implements Serializable {
     public void setBinaryFile(File binaryFile) {
         this.binaryFile = binaryFile;
         updateLastModified();
+    }
+
+    public void setUploaderId(String uploaderId) {
+        this.uploaderId = uploaderId;
     }
 
     public int getDownloadCount() {
