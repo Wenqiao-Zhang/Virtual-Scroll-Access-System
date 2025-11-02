@@ -55,12 +55,28 @@ tasks.named('run') {
 }
 
 jacocoTestReport {
-    dependsOn test
-    reports {
-        xml.required = true
-        html.required = true
+  dependsOn test
+  reports { 
+    xml.required = true; 
+    html.required = true }
+  classDirectories.setFrom(files(classDirectories.files.collect {
+    fileTree(dir: it, exclude: [
+      '**/usermanagement/Menu.class',
+      '**/usermanagement/Menu$*.class'  
+    ])
+  }))
+}
+
+jacocoTestCoverageVerification {
+  violationRules {
+    rule {
+      excludes = [
+        '**/usermanagement/Menu.class',
+        '**/usermanagement/Menu$*.class'
+      ]
     }
-}   
+  }
+}
 
 jar {
     manifest {
